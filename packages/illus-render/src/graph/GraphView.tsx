@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 
 import type {
   FrameState,
+  GraphColor,
   GraphIR,
   GraphNode,
   LayoutGraphFn,
@@ -13,11 +14,13 @@ import type {
   ThemeTokens,
 } from '@illus/core'
 
+import { edgePath } from './edge-path.ts'
 import { GROUP_PADDING } from './elk.ts'
 import { assignGroupColors } from './group-colors.ts'
 import { ICON_SVGS } from './icons.generated.ts'
 import {
   canvasMeasure,
+  EDGE_LABEL_PX,
   graphLayoutInput,
   hasIcon,
   ICON_BAND,
@@ -29,6 +32,16 @@ import {
 import type { AddedNode } from './measure.ts'
 
 const PAD = 8
+
+// Use shape as a second cue when a node has neither its own colour nor a group.
+const SHAPE_COLOR: Record<GraphNode['shape'], GraphColor> = {
+  box: 'blue',
+  actor: 'green',
+  store: 'red',
+  decision: 'red',
+  queue: 'purple',
+  note: 'orange',
+}
 
 export interface GraphViewProps {
   ir: GraphIR
@@ -202,10 +215,14 @@ export function GraphView({
               aria-label={e.label ?? `${e.from} to ${e.to}`}
             >
               <g data-anim-body>
-                <path className="illus-edge-line" d={polyline(r.points)} />
+                <path className="illus-edge-line" d={edgePath(r.points)} />
                 <path className="illus-edge-head" d={arrowHead(r.points)} />
                 {e.label && r.label && (
-                  <EdgeLabel text={e.label} at={r.label} />
+                  <EdgeLabel
+                    text={e.label}
+                    at={r.label}
+                    width={measure(e.label, EDGE_LABEL_PX) + 8}
+                  />
                 )}
               </g>
             </g>
@@ -216,7 +233,7 @@ export function GraphView({
           .map(([id, r]) => (
             <g key={id} className="illus-edge" data-target={`edge:${id}`}>
               <g data-anim-body>
-                <path className="illus-edge-line" d={polyline(r.points)} />
+                <path className="illus-edge-line" d={edgePath(r.points)} />
                 <path className="illus-edge-head" d={arrowHead(r.points)} />
               </g>
             </g>
@@ -232,7 +249,7 @@ export function GraphView({
               data-target={`node:${n.id}`}
               data-box={boxData(b)}
               data-shape={n.shape}
-              data-color={colors.nodes.get(n.id)}
+              data-color={colors.nodes.get(n.id) ?? SHAPE_COLOR[n.shape]}
               transform={`translate(${b.x}, ${b.y})`}
               tabIndex={n.added ? undefined : 0}
               aria-label={n.label}
@@ -270,12 +287,6 @@ function boxData(b: LayoutGraphResult['nodes'][string]): string {
     .join(' ')
 }
 
-function polyline(points: LayoutPoint[]): string {
-  return points
-    .map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`)
-    .join(' ')
-}
-
 /** Filled triangle at the last point, aligned with the last segment. */
 function arrowHead(points: LayoutPoint[]): string {
   const end = points.at(-1)!
@@ -290,17 +301,24 @@ function arrowHead(points: LayoutPoint[]): string {
   return `M${end.x} ${end.y} L${bx + px} ${by + py} L${bx - px} ${by - py} Z`
 }
 
-function EdgeLabel({ text, at }: { text: string; at: LayoutPoint }) {
-  const w = text.length * 6.2 + 8
+function EdgeLabel({
+  text,
+  at,
+  width,
+}: {
+  text: string
+  at: LayoutPoint
+  width: number
+}) {
   return (
     <>
       <rect
         className="illus-label-bg"
-        x={at.x - w / 2}
+        x={at.x - width / 2}
         y={at.y - 8}
-        width={w}
+        width={width}
         height={16}
-        rx={3}
+        rx={6}
       />
       <text
         className="illus-edge-label"
@@ -362,10 +380,10 @@ function Shape({
 }) {
   // With an icon, an actor is a box: the icon (a user, a client) replaces the stick figure.
   if (icon && shape === 'actor')
-    return <rect className="illus-shape" width={w} height={h} rx={6} />
+    return <rect className="illus-shape" width={w} height={h} rx={9} />
   switch (shape) {
     case 'box':
-      return <rect className="illus-shape" width={w} height={h} rx={6} />
+      return <rect className="illus-shape" width={w} height={h} rx={9} />
     case 'store': {
       const ry = 6
       return (
@@ -393,7 +411,7 @@ function Shape({
             y={30}
             width={w}
             height={h - 30}
-            rx={6}
+            rx={9}
           />
           <circle className="illus-glyph" cx={cx} cy={6} r={5} />
           <path
@@ -414,7 +432,7 @@ function Shape({
             y={0}
             width={w - 8}
             height={h - 8}
-            rx={4}
+            rx={7}
           />
           <rect
             className="illus-shape"
@@ -422,7 +440,7 @@ function Shape({
             y={8}
             width={w - 8}
             height={h - 8}
-            rx={4}
+            rx={7}
           />
         </>
       )

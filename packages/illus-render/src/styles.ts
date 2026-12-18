@@ -7,10 +7,12 @@ import { GROUP_COLOR_ORDER } from './graph/palette.ts'
 export const SVG_CSS = `
 .illus-svg text { fill: var(--illus-fg); font-family: var(--illus-font); }
 .illus-svg .illus-sub { fill: var(--illus-muted); }
+.illus-graph .illus-node text { font-weight: 600; letter-spacing: -.15px; }
+.illus-graph .illus-node .illus-sub { font-weight: 400; letter-spacing: 0; }
 .illus-shape { fill: var(--illus-bg); stroke: var(--illus-fg); stroke-width: 1.25px; }
 .illus-shape-back { fill: var(--illus-bg); stroke: var(--illus-muted); stroke-width: 1px; }
 .illus-glyph { fill: none; stroke: var(--illus-fg); stroke-width: 1.5px; }
-.illus-edge-line { fill: none; stroke: var(--illus-muted); stroke-width: 1.5px; }
+.illus-edge-line { stroke-linejoin: round; fill: none; stroke: var(--illus-muted); stroke-width: 1.5px; }
 .illus-edge-head { fill: var(--illus-muted); stroke: none; }
 .illus-dashed .illus-edge-line { stroke-dasharray: 5 4; }
 .illus-label-bg { fill: var(--illus-bg); }
@@ -21,7 +23,7 @@ export const SVG_CSS = `
 .illus-event-dot { fill: var(--illus-accent); }
 .illus-axis { stroke: var(--illus-line); }
 .illus-svg .illus-tick { fill: var(--illus-muted); font-size: 10px; }
-[data-ir-id] { transition: opacity 0.2s; }
+@media (prefers-reduced-motion: no-preference) { [data-ir-id] { transition: opacity 0.2s; } }
 [data-ir-id].illus-hidden { opacity: 0 !important; pointer-events: none; }
 [data-ir-id].illus-removed { opacity: 0.15 !important; }
 .illus-tone-muted { opacity: 0.35; }
@@ -39,12 +41,28 @@ export const SVG_CSS = `
 .illus-icon { color: var(--illus-fg); overflow: visible; }
 .illus-icon * { transition: none; }
 ${GROUP_COLOR_ORDER.map(
-  (
-    name,
-  ) => `[data-color="${name}"] > :is(.illus-shape, .illus-shape-back), [data-color="${name}"] > .illus-node-body > :is(.illus-shape, .illus-shape-back) { stroke: var(--illus-${name}-ink); fill: var(--illus-${name}-node-fill); }
-[data-color="${name}"] > .illus-group-box, [data-color="${name}"] > .illus-group-body > .illus-group-box { stroke: var(--illus-${name}-ink); stroke-width: 1.75px; fill: var(--illus-${name}-fill); }
-.illus-svg [data-color="${name}"] > .illus-group-label, .illus-svg [data-color="${name}"] > .illus-group-body > .illus-group-label, .illus-svg .illus-node[data-color="${name}"] text, .illus-svg .illus-node[data-color="${name}"] .illus-sub { fill: var(--illus-${name}-ink); }`,
+  (name) => `.illus-graph [data-color="${name}"], .illus-svg-mermaid [data-color="${name}"] {
+  --illus-node-ink: var(--illus-${name}-ink);
+  --illus-node-fill: var(--illus-${name}-node-fill);
+  --illus-region-fill: var(--illus-${name}-fill);
+}`,
 ).join('\n')}
+.illus-graph [data-color] :is(.illus-shape, .illus-shape-back) { stroke: var(--illus-node-ink); fill: var(--illus-node-fill); }
+.illus-graph [data-color] .illus-group-box { stroke: var(--illus-node-ink); stroke-width: 1.75px; fill: var(--illus-region-fill); }
+.illus-graph [data-color] :is(text, .illus-sub) { fill: var(--illus-node-ink); }
+.illus-graph [data-color] .illus-icon { color: var(--illus-node-ink); }
+.illus-graph [data-color] .illus-glyph { stroke: var(--illus-node-ink); stroke-linecap: round; }
+/* Mermaid emits its own ID-scoped rules. Keep these overrides low-specificity so frame tones win. */
+.illus-svg-mermaid :where([data-color] > rect:is(.actor, .label-container)) {
+  fill: var(--illus-node-fill) !important; stroke: var(--illus-node-ink) !important;
+  rx: 8px; ry: 8px; stroke-width: 1.25px !important;
+}
+.illus-svg-mermaid :where([data-color] > .outer-path > path:first-child) { fill: var(--illus-node-fill) !important; }
+.illus-svg-mermaid :where([data-color] > :is(.outer-path, .divider) > path:not([stroke="none"])) { stroke: var(--illus-node-ink) !important; }
+.illus-svg-mermaid [data-color] :is(text, tspan) { fill: var(--illus-node-ink) !important; }
+.illus-svg-mermaid [data-color] > :is(text.actor, .label.name, .label-group) tspan { font-weight: 600; }
+.illus-svg-mermaid :where([data-color]) > :is(.row-rect-even, .row-rect-odd) path:first-child { fill: var(--illus-region-fill) !important; }
+.illus-svg-mermaid :where(line.actor-line[data-color]) { stroke: var(--illus-node-ink) !important; stroke-opacity: .55; stroke-dasharray: 5 4; }
 .illus-term-active { color: var(--illus-accent); background: var(--illus-highlight); border-radius: 2px; }
 `
 
@@ -83,22 +101,51 @@ export const ILLUS_CSS = `
 .illus-iframe { width: 100%; height: 400px; border: 0; display: block; background: var(--illus-bg); }
 .illus-view-compact { position: relative; border: 0; border-radius: 0; flex: 1 1 auto; min-height: 320px; }
 .illus-view-compact .illus-iframe { height: 100%; min-height: 320px; }
-.illus-surface-fill { flex: 1 1 auto; min-height: 280px; }
-.illus-toolbar { position: absolute; top: 8px; right: 8px; z-index: 3; display: flex; gap: 6px; align-items: center; }
-.illus-icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; font-size: 16px; line-height: 1; border-radius: 8px; background: var(--illus-bg); box-shadow: 0 1px 3px rgb(0 0 0 / 0.12); }
-.illus-icon-btn.illus-fit { font-size: 11px; font-weight: 600; }
-.illus-icon-btn:hover { border-color: var(--illus-accent); color: var(--illus-accent); }
-.illus-zoom { position: absolute; right: 8px; bottom: 8px; z-index: 2; display: flex; flex-direction: column; gap: 4px; opacity: 0.55; transition: opacity 0.15s; }
-.illus-surface:hover .illus-zoom, .illus-zoom:focus-within { opacity: 1; }
+.illus-surface-fill {
+  flex: 1 1 auto; min-height: 280px;
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--illus-muted) 17%, transparent) .8px, transparent 1px);
+  background-position: center; background-size: 18px 18px;
+}
+.illus-toolbar, .illus-zoom {
+  position: absolute; display: flex; align-items: center; gap: 2px; cursor: default;
+  border: 1px solid var(--illus-line); border-radius: 12px; padding: 3px;
+  background: var(--illus-bg); box-shadow: 0 2px 6px rgb(0 0 0 / .06), 0 1px 2px rgb(0 0 0 / .035);
+}
+.illus-toolbar { top: 12px; right: 12px; z-index: 3; }
+.illus-toolbar .illus-badge { margin-inline: 5px; }
+.illus-zoom { left: 12px; bottom: 12px; z-index: 2; }
+.illus-icon-btn {
+  display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px;
+  padding: 0; line-height: 1; border: 0; border-radius: 8px; background: transparent;
+}
+.illus-icon-btn.illus-fit { width: 68px; gap: 4px; font: 600 12px var(--illus-font); font-variant-numeric: tabular-nums; }
+.illus-icon-btn:disabled { opacity: .4; cursor: default; }
+.illus-icon-btn:not(:disabled):hover, .illus-menu[open] > summary {
+  background: color-mix(in srgb, var(--illus-accent) 10%, transparent); color: var(--illus-accent);
+}
+.illus-canvas :is(.illus-node, .illus-svg-mermaid g[data-color]):is(:hover, :focus-visible) {
+  filter: drop-shadow(0 3px 3px color-mix(in srgb, var(--illus-node-ink) 22%, transparent));
+}
+.illus-canvas .illus-edge:is(:hover, :focus-visible) .illus-edge-line { stroke: var(--illus-accent); stroke-width: 2.5px; }
+.illus-canvas .illus-edge:is(:hover, :focus-visible) .illus-edge-head { fill: var(--illus-accent); }
+.illus-canvas .illus-edge:is(:hover, :focus-visible) .illus-edge-label { fill: var(--illus-accent); font-weight: 600; }
+@media (prefers-reduced-motion: no-preference) {
+  .illus-icon-btn { transition: background-color .16s, color .16s, transform .16s; }
+  .illus-icon-btn:active:not(:disabled) { transform: scale(.93); }
+  .illus-canvas :is(.illus-node, .illus-svg-mermaid g[data-color]) { transition: opacity .2s, filter .16s; }
+  .illus-view-compact[data-ready="true"] .illus-canvas { animation: illus-in .28s ease-out; }
+  .illus-menu-panel { animation: illus-in .12s ease-out; }
+  @keyframes illus-in { from { opacity: 0; } to { opacity: 1; } }
+}
 .illus-menu { position: relative; }
 .illus-menu > summary { list-style: none; cursor: pointer; }
 .illus-menu > summary::-webkit-details-marker { display: none; }
-.illus-menu-panel { position: absolute; right: 0; top: 38px; min-width: 240px; display: flex; flex-direction: column; gap: 2px; padding: 6px; background: var(--illus-bg); color: var(--illus-fg); border: 1px solid var(--illus-line); border-radius: 10px; box-shadow: 0 10px 28px rgb(0 0 0 / 0.2); }
+.illus-menu-panel { position: absolute; right: 0; top: 38px; min-width: min(240px, 80vw); max-height: min(65vh, 246px); overflow: auto; display: flex; flex-direction: column; gap: 2px; padding: 6px; background: var(--illus-bg); color: var(--illus-fg); border: 1px solid var(--illus-line); border-radius: 10px; box-shadow: 0 10px 28px rgb(0 0 0 / 0.2); }
 .illus-menu-item { display: block; width: 100%; margin: 0; white-space: nowrap; text-align: left; font: inherit; font-size: 13px; padding: 7px 10px; border: 0; border-radius: 6px; background: none; color: var(--illus-fg); cursor: pointer; }
 .illus-menu-item:hover, .illus-menu-item:focus-visible { background: var(--illus-highlight); }
 .illus-menu-item[aria-pressed="true"] { color: var(--illus-accent); font-weight: 600; }
 .illus-menu-row { display: flex; gap: 2px; }
-.illus-menu-row .illus-menu-item { flex: 1; text-align: center; }
+.illus-menu-row .illus-menu-item { flex: 1; text-align: center; border: 1px solid var(--illus-line); }
 .illus-menu-note { margin: 4px 0 0; padding: 6px 10px 2px; border-top: 1px solid var(--illus-line); font-size: 11px; color: var(--illus-muted); }
 ${SVG_CSS}
 `

@@ -21,7 +21,9 @@ function sizeOf(svg: SVGSVGElement): { width: number; height: number } {
 /** Standalone SVG markup of a rendered visual (the first `<svg>` inside `root`, or `root` itself). */
 export function exportSvg(root: Element, theme: ThemeTokens): string {
   const svg = (
-    root instanceof SVGSVGElement ? root : root.querySelector('svg')
+    root instanceof SVGSVGElement
+      ? root
+      : root.querySelector('.illus-canvas svg') ?? root.querySelector('svg')
   ) as SVGSVGElement | null
   if (!svg)
     throw new Error('exportSvg: nothing to export (no <svg> in this visual)')
