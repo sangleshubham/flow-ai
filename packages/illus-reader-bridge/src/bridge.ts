@@ -12,7 +12,7 @@ import { quoteRange } from './range.ts'
 
 const cmp = new EpubCFI()
 
-export const LOCATION_DEBOUNCE_MS = 400
+export const LOCATION_DEBOUNCE_MS = 40
 export interface BridgeContents {
   document: Document
   sectionIndex: number

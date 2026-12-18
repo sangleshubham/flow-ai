@@ -9,7 +9,7 @@ One Markdown file per role at `docs/prompts/<role>.md` (spec §9). Nothing else 
 | `indexer` | `indexer.md` | `IndexerOutput` | W3 |
 | `glossary` | `glossary.md` | `GlossaryOutput` | W3 |
 | `book-summary` | `book-summary.md` | `BookSummary` | W3 |
-| `planner` | `planner.md` | `VisualPlan` | W3 |
+| `planner` | `planner.md` | `VisualPlan` · `IllustratedPlan` ([fast mode](../adr/0067-fast-illustrations.md)) | W3 |
 | `extractor.graph` | `extractor.graph.md` | `GraphIR` | W3 |
 | `extractor.mermaid` | `extractor.mermaid.md` | `SequenceIR` · `StateIR` · `ClassIR` · `ErIR` | W3 |
 | `extractor.template` | `extractor.template.md` | `TemplateIR` | W3 |

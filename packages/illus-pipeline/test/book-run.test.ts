@@ -127,6 +127,31 @@ describe('estimateBookRun', () => {
 })
 
 describe('createBookRun (ADR 0057)', () => {
+  test('without a concept pass the book goes straight to four bounded workers, in reading order', async () => {
+    const pipeline = fakePipeline()
+    const sections = [...BOOK, section('e', 5)]
+    const run = createBookRun({ pipeline, sections, startAt: 'b' })
+    const result = run.start()
+    await flush()
+    expect(run.progress.status).toBe('illustrating')
+    expect(pipeline.open().map((h) => h.sectionId)).toEqual([
+      'b',
+      'c',
+      'd',
+      'e',
+    ])
+    pipeline.open()[0]!.done()
+    await flush()
+    expect(pipeline.open().map((h) => h.sectionId)).toEqual([
+      'c',
+      'd',
+      'e',
+      'a',
+    ])
+    run.pause()
+    expect((await result).status).toBe('paused')
+  })
+
   test('two sections in flight by default', () => {
     expect(BOOK_RUN_SECTIONS).toBe(2)
   })

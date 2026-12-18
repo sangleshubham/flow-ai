@@ -1,0 +1,21 @@
+{
+  "key": "9de2e7167468c47452a12c984fe368e55f291dd338f368ce83f15fb47b775837",
+  "source": "handwritten",
+  "role": "planner",
+  "promptVersion": "1.2.0",
+  "model": "gpt-6.1-sol",
+  "effort": "medium",
+  "schemaName": "IllustratedPlan",
+  "data": {
+    "sectionId": "9604b90977df58f0:3:chapter-3-long-sections/part-two:5",
+    "needsVisual": false,
+    "reason": "The earlier parts of section 3.1 already draw the replicated log; this part repeats it.",
+    "items": []
+  },
+  "usage": {
+    "input": 3392,
+    "output": 200,
+    "cachedInput": 0
+  },
+  "note": "synthetic.epub: planner for Part two. Written from packages/illus-pipeline/test/fixtures/synthetic-calls.ts."
+}

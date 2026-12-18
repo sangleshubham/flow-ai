@@ -1,0 +1,49 @@
+{
+  "key": "b62697098406945aed00ada0a95da7238cfafdf3c9e4554293b288d4bcd10406",
+  "source": "handwritten",
+  "role": "planner",
+  "promptVersion": "1.2.0",
+  "model": "gpt-6.1-sol",
+  "effort": "medium",
+  "schemaName": "IllustratedPlan",
+  "data": {
+    "sectionId": "9604b90977df58f0:3:chapter-3-long-sections/3-1-an-oversized-section-without-subheadings-par:1",
+    "needsVisual": true,
+    "reason": "The section describes the parts of a replicated log, the follower-to-election change and the contents of a log entry.",
+    "items": [
+      {
+        "planItemId": "p1",
+        "kind": "graph",
+        "intent": "How the leader, followers, replicated log, state machine and snapshots relate",
+        "conceptIds": [],
+        "priority": 1,
+        "animate": false
+      },
+      {
+        "planItemId": "p2",
+        "kind": "state",
+        "intent": "A follower that misses heartbeats starts an election",
+        "conceptIds": [],
+        "priority": 2,
+        "animate": false
+      },
+      {
+        "planItemId": "p3",
+        "kind": "class",
+        "intent": "What a log entry carries",
+        "conceptIds": [],
+        "priority": 3,
+        "animate": false
+      }
+    ],
+    "diagram": {
+      "source": "title A replicated log\ndirection down\nLeader [icon: server, color: blue] @b0 \"The leader sends heartbeats so that followers know it is still alive.\"\nFollower [icon: server] @b0 \"The leader sends heartbeats so that followers know it is still alive.\"\nReplicated log [icon: logs, shape: store] @b0 \"A replicated log keeps every server in agreement about the order of commands.\"\nServer [icon: servers] @b0 \"Each server applies committed commands to its state machine in log order.\"\nState machine [icon: gear, shape: store] @b0 \"Each server applies committed commands to its state machine in log order.\"\nSnapshot [icon: cold-storage, shape: store] @b1 \"Snapshots compact the log once its prefix has been applied everywhere.\"\nLeader --> Follower: heartbeats @b0 \"The leader sends heartbeats so that followers know it is still alive.\"\nReplicated log > Server: order of commands @b0 \"A replicated log keeps every server in agreement about the order of commands.\"\nServer > State machine: applies commands @b0 \"Each server applies committed commands to its state machine in log order.\"\nSnapshot > Replicated log: compacts @b1 \"Snapshots compact the log once its prefix has been applied everywhere.\""
+    }
+  },
+  "usage": {
+    "input": 3471,
+    "output": 200,
+    "cachedInput": 0
+  },
+  "note": "synthetic.epub: planner for 3.1 An Oversized Section Without Subheadings (part 1). Written from packages/illus-pipeline/test/fixtures/synthetic-calls.ts."
+}

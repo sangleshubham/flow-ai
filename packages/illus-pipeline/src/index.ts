@@ -8,6 +8,7 @@ export {
   MAX_SECTIONS,
   createPipeline,
   kindEnabled,
+  fastIllustrations,
   overrideKind,
   reportBlock,
   roleForKind,

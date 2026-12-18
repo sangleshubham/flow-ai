@@ -1,0 +1,21 @@
+{
+  "key": "b690857b927d0ad1883519e3e933209ad389642de6ca1d05e53e5f2cfb7621b3",
+  "source": "handwritten",
+  "role": "planner",
+  "promptVersion": "1.2.0",
+  "model": "gpt-6.1-sol",
+  "effort": "medium",
+  "schemaName": "IllustratedPlan",
+  "data": {
+    "sectionId": "9604b90977df58f0:4:chapter-4-scripted-content:0",
+    "needsVisual": false,
+    "reason": "A single test sentence with nothing technical to draw.",
+    "items": []
+  },
+  "usage": {
+    "input": 565,
+    "output": 200,
+    "cachedInput": 0
+  },
+  "note": "synthetic.epub: planner for Chapter 4 Scripted Content. Written from packages/illus-pipeline/test/fixtures/synthetic-calls.ts."
+}

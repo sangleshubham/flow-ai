@@ -1,0 +1,31 @@
+{
+  "key": "c7a9dae512228aefd656143f5d36f7f666c1d814a6cf8e8e97ac835ee9ecfbd0",
+  "source": "handwritten",
+  "role": "planner",
+  "promptVersion": "1.2.0",
+  "model": "gpt-6.1-sol",
+  "effort": "medium",
+  "schemaName": "IllustratedPlan",
+  "data": {
+    "sectionId": "9604b90977df58f0:2:chapter-2-math-and-figures/2-2-figures:2",
+    "needsVisual": true,
+    "reason": "Figure 2.2 explicitly describes a log with five entries.",
+    "items": [
+      {
+        "planItemId": "p1",
+        "kind": "template",
+        "intent": "The five entries of the log in Figure 2.2",
+        "conceptIds": [],
+        "priority": 1,
+        "animate": false,
+        "templateId": "array"
+      }
+    ]
+  },
+  "usage": {
+    "input": 1024,
+    "output": 200,
+    "cachedInput": 0
+  },
+  "note": "synthetic.epub: planner for 2.2 Figures. Written from packages/illus-pipeline/test/fixtures/synthetic-calls.ts."
+}

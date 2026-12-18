@@ -8,7 +8,7 @@ import { join } from 'node:path'
 
 import { createConceptPass } from '@illus/concepts'
 import type { ConceptPass } from '@illus/concepts'
-import { SCHEMAS, resolveFlags } from '@illus/core'
+import { IR, SCHEMAS, resolveFlags, validateAnimation } from '@illus/core'
 import type {
   GraphIR,
   IrKind,
@@ -102,7 +102,21 @@ function handwritten(book: IndexedBook, req: LlmRequest): unknown {
       const plan = PLANS[key(ids[0]!)!]
       if (!plan)
         throw new Error(`no hand-written plan for ${section(ids[0]!).title}`)
-      return resolve({ sectionId: ids[0]!, ...plan }, ids[0]!)
+      const first = plan.items[0]
+      const inline =
+        req.schemaName === 'IllustratedPlan' &&
+        first &&
+        !['template', 'trace', 'html'].includes(first.kind)
+      return resolve(
+        {
+          sectionId: ids[0]!,
+          ...plan,
+          ...(inline && {
+            diagram: EXTRACTS[`${key(ids[0]!)}|${first.planItemId}`],
+          }),
+        },
+        ids[0]!,
+      )
     }
     default: {
       const item = /<plan_item id="([^"]+)"/.exec(req.body)![1]!
@@ -230,7 +244,11 @@ describe('synthetic.epub end to end on replay fixtures', () => {
       llm,
       prompts,
       models: DEFAULT_MODELS,
-      flags: resolveFlags({ templates: true, animations: false }),
+      flags: resolveFlags({
+        templates: true,
+        animations: false,
+        fastIllustrations: false,
+      }),
       concepts: pass,
       lexical: book.lexical,
       templates: templateRegistry,
@@ -387,6 +405,82 @@ describe('synthetic.epub end to end on replay fixtures', () => {
       failedItems: 0,
     })
     expect(transportCalls).toBe(before)
+  })
+
+  test('fast mode illustrates the same book from a cold cache with no indexing or animation calls', async () => {
+    const cold = await indexSyntheticBook()
+    const calls: LlmRequest[] = []
+    const inner = WRITE
+      ? writingTransport(cold, written)
+      : replayTransport({
+          fixtures: { get: async (k) => (used.add(k), store.get(k)) },
+          models: DEFAULT_MODELS,
+        })
+    const llm = createLlmClient({
+      transport: (req, signal) => {
+        calls.push(req)
+        return inner(req, signal)
+      },
+      prompts,
+      newRequestId: () => 'req',
+    })
+    const fast = createPipeline({
+      repos: cold.repos,
+      llm,
+      prompts,
+      models: DEFAULT_MODELS,
+      lexical: cold.lexical,
+      templates: templateRegistry,
+      validateAnimation: (ir, animation, { blocks }) =>
+        validateAnimation(IR.parse(ir), animation, { grounding: { blocks } })
+          .issues,
+    })
+    const run = createBookRun({ pipeline: fast, sections: cold.sections })
+    expect(await run.start()).toMatchObject({
+      status: 'done',
+      finished: 13,
+      noVisual: 7,
+      failedItems: 0,
+    })
+    const plans = calls.filter((c) => c.role === 'planner')
+    expect(plans).toHaveLength(13)
+    expect(plans.every((c) => c.schemaName === 'IllustratedPlan')).toBe(true)
+    expect(new Set(plans.map((c) => c.prefix)).size).toBe(1)
+    expect(
+      calls
+        .filter((c) => c.role !== 'planner')
+        .map((c) => c.role)
+        .sort(),
+    ).toEqual([
+      'extractor.chart',
+      'extractor.mermaid',
+      'extractor.mermaid',
+      'extractor.template',
+      'extractor.timeline',
+    ])
+    const statuses = await fast.sectionCacheStatus(
+      bookRunTargets(cold.sections).map((s) => s.sectionId),
+    )
+    const visuals = [...statuses.values()].flatMap((s) => s.visuals)
+    expect(visuals).toHaveLength(10)
+    expect(
+      visuals.every(
+        (v) => v.validation.ok && v.validation.groundingScore > 0.6,
+      ),
+    ).toBe(true)
+    expect(
+      visuals
+        .filter((v) => v.animation)
+        .map((v) => v.kind)
+        .sort(),
+    ).toEqual(['sequence', 'timeline'])
+    calls.length = 0
+    expect(await run.start()).toMatchObject({
+      status: 'done',
+      finished: 13,
+      sessionDone: 0,
+    })
+    expect(calls).toHaveLength(0)
   })
 
   test('fixtures: every committed W3 fixture is hand-written and used (or rewritten in generator mode)', () => {

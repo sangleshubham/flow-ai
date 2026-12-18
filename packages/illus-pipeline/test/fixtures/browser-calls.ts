@@ -29,7 +29,11 @@ export function browserAnswer(book: IndexedBook, request: LlmRequest): unknown {
   const name = key(id)
   if (request.role === 'planner') {
     const authored = PLANS[name]
-    if (authored) return resolve({ sectionId: id, ...authored }, id)
+    if (authored) {
+      const first = authored.items[0]
+      const inline = request.schemaName === 'IllustratedPlan' && first && !['template', 'trace', 'html'].includes(first.kind)
+      return resolve({ sectionId: id, ...authored, ...(inline && { diagram: EXTRACTS[`${name}|${first.planItemId}`] }) }, id)
+    }
     if (name === 'preface') return { sectionId: id, needsVisual: false, reason: 'The preface describes the test fixture and its CC0 license.', items: [] }
     throw new Error(`author a browser planner response for ${section(id).title}`)
   }

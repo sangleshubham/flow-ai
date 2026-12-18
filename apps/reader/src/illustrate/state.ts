@@ -56,7 +56,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   speed: 1,
   reducedMotion: 'system',
   debugPrompts: false,
-  dwellMs: 2000,
+  dwellMs: 0,
   flags: resolveFlags(),
 }
 
@@ -67,16 +67,17 @@ export const parseDwellMs = (value: unknown): number =>
     ? (value as number)
     : DEFAULT_PREFERENCES.dwellMs
 /** Storage-only schema version for saved preferences (not part of `Preferences`). */
-export const PREFS_VERSION = 2
-/** ADR 0057: 5 s was the only default before v2, so a saved 5000 from v1 means "default" → 2000. */
+export const PREFS_VERSION = 3
+/** Old versions persisted their defaults even when the reader never set a delay. */
 export const migrateDwellMs = (saved: {
   dwellMs?: unknown
   prefsVersion?: unknown
-}) =>
-  (typeof saved.prefsVersion === 'number' ? saved.prefsVersion : 1) < 2 &&
-  saved.dwellMs === 5000
-    ? 2000
-    : parseDwellMs(saved.dwellMs)
+}) => {
+  const v = typeof saved.prefsVersion === 'number' ? saved.prefsVersion : 1
+  if ((v < 2 && saved.dwellMs === 5000) || (v === 2 && saved.dwellMs === 2000))
+    return DEFAULT_PREFERENCES.dwellMs
+  return parseDwellMs(saved.dwellMs)
+}
 /** A section with a saved plan opens straight away (no model calls); a new one waits for the dwell. */
 export const dwellDelay = (o: { cachedPlan: boolean; dwellMs: number }) =>
   o.cachedPlan ? 0 : Math.max(0, o.dwellMs)
@@ -532,7 +533,6 @@ export function bindJob(
           state.items.find((i) => i.planItemId === record.planItemId)?.intent ??
           'Visual'
         } ready.`
-        refreshUsage()
       }),
     ),
     job.on(

@@ -30,6 +30,13 @@ export const SCHEMAS = {
   GlossaryOutput,
   BookSummary,
   VisualPlan,
+  // Transient planner output. Only the plain VisualPlan enters the plan store.
+  IllustratedPlan: VisualPlan.safeExtend({
+    // Templates need a template-specific schema. Traces and HTML have separate execution boundaries.
+    diagram: z.union([
+      GraphSource, SequenceIR, StateIR, ClassIR, ErIR, ChartIR, MathIR, TimelineIR,
+    ]).optional(),
+  }),
   GraphSource,
   GraphIR,
   SequenceIR,
@@ -52,6 +59,7 @@ export const SchemaName = z.enum([
   'GlossaryOutput',
   'BookSummary',
   'VisualPlan',
+  'IllustratedPlan',
   'GraphSource',
   'GraphIR',
   'SequenceIR',
@@ -142,7 +150,7 @@ export const ROLES = checkRoles({
     tier: 'standard',
     escalationTier: 'deep',
     effort: 'medium',
-    schemas: ['VisualPlan'],
+    schemas: ['VisualPlan', 'IllustratedPlan'],
   },
   'extractor.graph': {
     tier: 'standard',

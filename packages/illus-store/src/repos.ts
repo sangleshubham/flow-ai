@@ -59,10 +59,12 @@ export function createDexieRepos(db: IllusDb): IllusRepos {
     },
     blocks: {
       ...keyed(t.blocks, Block),
+      listByBook: (bookId) => all(t.blocks.where('blockId').startsWith(prefix(bookId))),
       listBySection: async (sectionId) => byOrdinal(await all<Block>(t.blocks.where('sectionId').equals(sectionId))),
       deleteByBook: async (bookId) => void (await t.blocks.where('blockId').startsWith(prefix(bookId)).delete()),
     },
     crossRefs: {
+      listByBook: (bookId) => all(t.crossRefs.where('fromBlockId').startsWith(prefix(bookId))),
       async bulkAdd(refs) {
         const rows = refs.map((r) => {
           const { id: _id, ...rest } = CrossRef.parse(r)
