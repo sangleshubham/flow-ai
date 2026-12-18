@@ -1,13 +1,22 @@
 import { useBoolean } from '@literal-ui/hooks'
-import clsx from 'clsx'
 import { useLiveQuery } from 'dexie-react-hooks'
 import Head from 'next/head'
 import { useRouter } from 'next/router'
 import React, { useEffect } from 'react'
-import { MdCheckBox, MdCheckBoxOutlineBlank } from 'react-icons/md'
+import {
+  FiArrowRight,
+  FiBookOpen,
+  FiCheck,
+  FiCheckSquare,
+  FiDownload,
+  FiPlus,
+  FiSearch,
+  FiTrash2,
+  FiUpload,
+} from 'react-icons/fi'
 import { useSet } from 'react-use'
 
-import { ReaderGridView, Button, DropZone } from '../components'
+import { ReaderGridView, DropZone } from '../components'
 import { BookRecord, CoverRecord, db } from '../db'
 import { handleFiles } from '../file'
 import {
@@ -17,7 +26,6 @@ import {
   useTranslation,
 } from '../hooks'
 import { reader, useReaderSnapshot } from '../models'
-import { lock } from '../styles'
 import { pack } from '../sync'
 
 const placeholder = `data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><rect fill="gray" fill-opacity="0" width="1" height="1"/></svg>`
@@ -59,7 +67,7 @@ export default function Index() {
           name="viewport"
           content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no"
         />
-        <title>{focusedTab?.title ?? 'Flow'}</title>
+        <title>{focusedTab?.title ?? 'Flow AI'}</title>
       </Head>
       <ReaderGridView />
       <Library />
@@ -72,9 +80,10 @@ const Library: React.FC = () => {
   const covers = useLiveQuery(() => db?.covers.toArray() ?? [])
   const t = useTranslation('home')
 
+  const [search, setSearch] = React.useState('')
+  const [error, setError] = React.useState('')
   const [select, toggleSelect] = useBoolean(false)
   const [selectedBookIds, { add, has, toggle, reset }] = useSet<string>()
-
 
   const { groups } = useReaderSnapshot()
 
@@ -85,108 +94,190 @@ const Library: React.FC = () => {
   if (groups.length) return null
   if (!books) return null
 
-  const allSelected = selectedBookIds.size === books.length
+  const results = books
+    .filter((b) =>
+      [b.name, b.metadata?.title, b.metadata?.creator]
+        .join(' ')
+        .toLowerCase()
+        .includes(search.trim().toLowerCase()),
+    )
+    .sort((a, b) => (b.updatedAt ?? b.createdAt) - (a.updatedAt ?? a.createdAt))
 
+  const featured =
+    !select && !search.trim()
+      ? results.find((book) => book.cfi && (book.percentage ?? 0) < 1) ??
+        results[0]
+      : undefined
+  const remaining = results.filter((book) => book !== featured)
+  const allSelected =
+    results.length > 0 && results.every((book) => has(book.id))
+
+  async function upload(files: FileList) {
+    if (!files.length) return
+    setSearch('')
+    setError('')
+    try {
+      const added = await handleFiles(files)
+      if (
+        !added.length &&
+        !Array.from(files).some((f) => f.name.toLowerCase().endsWith('.zip'))
+      )
+        setError('Choose an EPUB book or an exported ZIP library.')
+    } catch {
+      setError(
+        'Could not open this file. Check that it’s a valid EPUB or library export.',
+      )
+    }
+  }
+  const picker = (
+    <label className="flow-button library-picker">
+      {books.length ? <FiPlus size={18} /> : <FiUpload size={18} />}{' '}
+      {t('import')} EPUB
+      <input
+        type="file"
+        multiple
+        accept=".epub,.zip,application/epub+zip,application/epub,application/zip"
+        onChange={async (e) => {
+          const input = e.currentTarget
+          if (input.files) await upload(input.files)
+          input.value = ''
+        }}
+      />
+    </label>
+  )
   return (
     <DropZone
-      className="scroll-parent h-full p-4"
-      onDrop={(e) => {
-        const bookId = e.dataTransfer.getData('text/plain')
-        const book = books.find((b) => b.id === bookId)
-        if (book) reader.addTab(book)
-
-        handleFiles(e.dataTransfer.files)
-      }}
+      className="library scroll h-full"
+      onDrop={(e) => void upload(e.dataTransfer.files)}
     >
-      <div className="mb-4 space-y-2.5">
-        <div className="flex items-center justify-between gap-4">
-          <div className="space-x-2">
-            {books.length ? (
-              <Button variant="secondary" onClick={toggleSelect}>
-                {t(select ? 'cancel' : 'select')}
-              </Button>
-            ) : null}
-            {select &&
-              (allSelected ? (
-                <Button variant="secondary" onClick={reset}>
-                  {t('deselect_all')}
-                </Button>
-              ) : (
-                <Button
-                  variant="secondary"
-                  onClick={() => books.forEach((b) => add(b.id))}
-                >
-                  {t('select_all')}
-                </Button>
-              ))}
-          </div>
-
-          <div className="space-x-2">
-            {select ? (
-              <>
-                <Button
-                  onClick={async () => {
-                    toggleSelect()
-                    const bookIds = [...selectedBookIds]
-
-                    db?.books.bulkDelete(bookIds)
-                    db?.covers.bulkDelete(bookIds)
-                    db?.files.bulkDelete(bookIds)
-
-                  }}
-                >
-                  {t('delete')}
-                </Button>
-              </>
-            ) : (
-              <>
-                <Button
-                  variant="secondary"
-                  disabled={!books.length}
-                  onClick={pack}
-                >
-                  {t('export')}
-                </Button>
-                <Button className="relative">
-                  <input
-                    type="file"
-                    accept="application/epub+zip,application/epub,application/zip"
-                    className="absolute inset-0 cursor-pointer opacity-0"
-                    onChange={(e) => {
-                      const files = e.target.files
-                      if (files) handleFiles(files)
-                    }}
-                    multiple
-                  />
-                  {t('import')}
-                </Button>
-              </>
+      <main>
+        <div className="shelf-bar">
+          <div className="shelf-title">
+            <h1>My library</h1>
+            {!!books.length && (
+              <span aria-live="polite">
+                {results.length} {results.length === 1 ? 'book' : 'books'}
+              </span>
             )}
           </div>
+          {books.length > 0 && (
+            <div className="shelf-actions">
+              <label className="shelf-search">
+                <FiSearch size={17} />
+                <input
+                  type="search"
+                  aria-label="Search books"
+                  placeholder="Search title or author"
+                  value={search}
+                  onChange={(e) => {
+                    setSearch(e.target.value)
+                    reset()
+                  }}
+                />
+              </label>
+              {select ? (
+                <>
+                  <button
+                    onClick={() =>
+                      allSelected ? reset() : results.forEach((b) => add(b.id))
+                    }
+                  >
+                    {t(allSelected ? 'deselect_all' : 'select_all')}
+                  </button>
+                  <button
+                    disabled={!selectedBookIds.size}
+                    onClick={async () => {
+                      const ids = [...selectedBookIds]
+                      if (
+                        !db ||
+                        !window.confirm(
+                          `Delete ${ids.length} selected book(s) and their annotations from this device?`,
+                        )
+                      )
+                        return
+                      await db.transaction(
+                        'rw',
+                        db.books,
+                        db.covers,
+                        db.files,
+                        async () => {
+                          await db!.books.bulkDelete(ids)
+                          await db!.covers.bulkDelete(ids)
+                          await db!.files.bulkDelete(ids)
+                        },
+                      )
+                      toggleSelect()
+                    }}
+                  >
+                    <FiTrash2 />
+                    {t('delete')} ({selectedBookIds.size})
+                  </button>
+                </>
+              ) : (
+                <button onClick={pack}>
+                  <FiDownload />
+                  {t('export')}
+                </button>
+              )}
+              <button onClick={toggleSelect}>
+                <FiCheckSquare />
+                {t(select ? 'cancel' : 'select')}
+              </button>
+              {!select && picker}
+            </div>
+          )}
         </div>
-      </div>
-
-      <div className="scroll h-full">
-        <ul
-          className="grid"
-          style={{
-            gridTemplateColumns: `repeat(auto-fill, minmax(calc(80px + 3vw), 1fr))`,
-            columnGap: lock(16, 32),
-            rowGap: lock(24, 40),
-          }}
-        >
-          {books.map((book) => (
-            <Book
-              key={book.id}
-              book={book}
-              covers={covers}
-              select={select}
-              selected={has(book.id)}
-              toggle={toggle}
-            />
-          ))}
-        </ul>
-      </div>
+        {error && <p role="alert">{error}</p>}
+        {books.length ? (
+          <>
+            {featured && (
+              <Book
+                book={featured}
+                covers={covers}
+                featured
+                select={false}
+                selected={false}
+                toggle={toggle}
+              />
+            )}
+            {featured && remaining.length > 0 && (
+              <h2 className="shelf-heading">More books</h2>
+            )}
+            <ul className="shelf">
+              {remaining.map((book) => (
+                <Book
+                  key={book.id}
+                  book={book}
+                  covers={covers}
+                  select={!!select}
+                  selected={has(book.id)}
+                  toggle={toggle}
+                />
+              ))}
+            </ul>
+            {!results.length && (
+              <p>No books found. Try a different title or author.</p>
+            )}
+          </>
+        ) : (
+          <section className="empty-shelf">
+            <div className="shelf-art" aria-hidden="true" />
+            <div className="empty-copy">
+              <h2>
+                Open your
+                <br />
+                <em>first book.</em>
+              </h2>
+              <p>
+                Drop an EPUB here to start reading. Choose Illustrate in the
+                reader to turn a passage into an interactive diagram.
+              </p>
+              {picker}
+              <small>Books are stored in this browser.</small>
+            </div>
+          </section>
+        )}
+      </main>
     </DropZone>
   )
 }
@@ -194,68 +285,78 @@ const Library: React.FC = () => {
 interface BookProps {
   book: BookRecord
   covers?: CoverRecord[]
-  select?: boolean
-  selected?: boolean
+  featured?: boolean
+  select: boolean
+  selected: boolean
   toggle: (id: string) => void
 }
 const Book: React.FC<BookProps> = ({
   book,
   covers,
+  featured,
   select,
   selected,
   toggle,
 }) => {
   const router = useRouter()
   const mobile = useMobile()
-
   const cover = covers?.find((c) => c.id === book.id)?.cover
-
-  const Icon = selected ? MdCheckBox : MdCheckBoxOutlineBlank
-
+  const title = book.metadata?.title || book.name
+  const percent = Math.round((book.percentage ?? 0) * 100)
+  const started = !!book.cfi || percent > 0
+  const Container = featured ? 'section' : 'li'
   return (
-    <div className="relative flex flex-col">
-      <div
-        role="button"
-        className="border-inverse-on-surface relative border"
+    <Container>
+      <button
+        className={featured ? 'shelf-book featured-book' : 'shelf-book'}
+        title={book.name}
+        aria-pressed={select ? selected : undefined}
         onClick={async () => {
-          if (select) {
-            toggle(book.id)
-          } else {
-            if (mobile) await router.push('/_')
-            reader.addTab(book)
-          }
+          if (select) return toggle(book.id)
+          if (mobile) await router.push('/_')
+          reader.addTab(book)
         }}
       >
-        {book.percentage !== undefined && (
-          <div className="typescale-body-large absolute right-0 bg-gray-500/60 px-2 text-gray-100">
-            {(book.percentage * 100).toFixed()}%
-          </div>
+        <span className="book-cover">
+          <img src={cover ?? placeholder} alt="Cover" draggable={false} />
+          {!cover && <span>{title}</span>}
+          {select && (
+            <span className="book-check">{selected && <FiCheck />}</span>
+          )}
+        </span>
+        <span className="book-details">
+          {featured && (
+            <span className="book-status">
+              <FiBookOpen size={16} />
+              {percent === 100
+                ? 'Finished'
+                : started
+                ? 'Currently reading'
+                : 'Recently added'}
+            </span>
+          )}
+          <strong>{title}</strong>
+          {book.metadata?.creator && (
+            <span className="book-author">{book.metadata.creator}</span>
+          )}
+          {started && (
+            <span className="book-progress">
+              <progress
+                aria-label="Reading progress"
+                value={percent}
+                max={100}
+              />
+              {percent}%
+            </span>
+          )}
+        </span>
+        {featured && (
+          <span className="flow-button book-open">
+            {started && percent < 100 ? 'Continue reading' : 'Open book'}{' '}
+            <FiArrowRight size={17} />
+          </span>
         )}
-        <img
-          src={cover ?? placeholder}
-          alt="Cover"
-          className="mx-auto aspect-[9/12] object-cover"
-          draggable={false}
-        />
-        {select && (
-          <div className="absolute bottom-1 right-1">
-            <Icon
-              size={24}
-              className={clsx(
-                '-m-1',
-                selected ? 'text-tertiary' : 'text-outline',
-              )}
-            />
-          </div>
-        )}
-      </div>
-
-      <div
-        className="line-clamp-2 text-on-surface-variant typescale-body-small lg:typescale-body-medium mt-2 w-full"
-        title={book.name}
-      >
-        {book.name}
-      </div>
-    </div>
+      </button>
+    </Container>
   )
 }

@@ -1,5 +1,22 @@
 import type { SectionNode } from '@illus/core'
 import React from 'react'
+import {
+  FiAlertCircle,
+  FiBookOpen,
+  FiCheckCircle,
+  FiChevronDown,
+  FiCircle,
+  FiClock,
+  FiCrosshair,
+  FiLayers,
+  FiLoader,
+  FiMinusCircle,
+  FiPause,
+  FiPlay,
+  FiRefreshCw,
+  FiSearch,
+  FiSquare,
+} from 'react-icons/fi'
 
 import {
   bookRunBreakdown,
@@ -48,22 +65,39 @@ export function BookRunSummary({
     const timer = setInterval(() => setNow(Date.now()), 1000)
     return () => clearInterval(timer)
   }, [active, b.startedAt])
+  const countId = React.useId()
+  const hasCount = b.total > 0 && b.status !== 'idle'
+  // In these states the heading already includes the count. Keep the full units on the progress bar.
+  const headingIncludesCount =
+    b.status === 'illustrating' || b.status === 'paused'
   const counts = bookRunBreakdown(b)
   const eta = bookRunEtaMs(b)
   return (
     <div className="illus-book-run-summary">
-      <h3>Whole-book illustrations</h3>
+      {confirmInPane && (
+        <h3>
+          <FiBookOpen aria-hidden />
+          Whole-book illustrations
+        </h3>
+      )}
       <p className="illus-book-run-status" aria-live="polite">
         {confirmInPane && b.status === 'confirm'
           ? 'Confirm the whole-book run in the Illustrate pane.'
           : bookRunText(b)}
       </p>
       {b.message && <p className="illus-book-run-note">{b.message}</p>}
-      <BookRunProgress bookRun={b} />
+      <BookRunProgress
+        bookRun={b}
+        countId={hasCount && headingIncludesCount ? countId : undefined}
+      />
       {b.total > 0 && (
         <>
-          {b.status !== 'idle' && (
-            <p className="illus-book-run-count">
+          {hasCount && (
+            <p
+              id={countId}
+              className="illus-book-run-count"
+              hidden={headingIncludesCount}
+            >
               {Math.max(b.finished, b.cachedCount)} of {b.total} sections
             </p>
           )}
@@ -71,10 +105,18 @@ export function BookRunSummary({
             className="illus-book-run-breakdown"
             aria-label="Section breakdown"
           >
-            <li data-status="done">✓ {counts.new} new</li>
-            <li data-status="cached">↺ {counts.cached} cached</li>
-            <li data-status="no-visual">− {counts.noVisual} no visual</li>
-            <li data-status="failed">! {counts.failed} failed</li>
+            <li data-status="done">
+              <FiCheckCircle aria-hidden /> {counts.new} new
+            </li>
+            <li data-status="cached">
+              <FiClock aria-hidden /> {counts.cached} cached
+            </li>
+            <li data-status="no-visual">
+              <FiMinusCircle aria-hidden /> {counts.noVisual} no visual
+            </li>
+            <li data-status="failed">
+              <FiAlertCircle aria-hidden /> {counts.failed} failed
+            </li>
           </ul>
         </>
       )}
@@ -94,7 +136,13 @@ export function BookRunSummary({
   )
 }
 
-export function BookRunProgress({ bookRun: b }: { bookRun: BookRunState }) {
+export function BookRunProgress({
+  bookRun: b,
+  countId,
+}: {
+  bookRun: BookRunState
+  countId?: string
+}) {
   const progress =
     b.status === 'preparing'
       ? b.preparing
@@ -111,6 +159,7 @@ export function BookRunProgress({ bookRun: b }: { bookRun: BookRunState }) {
   const known = progress?.total !== undefined && progress.total >= 0
   return (
     <progress
+      aria-describedby={countId}
       aria-label={
         b.status === 'preparing'
           ? 'Preparing the book'
@@ -134,12 +183,14 @@ export function BookRunPanel({
   state: s,
   commands: c,
   sections = EMPTY_SECTIONS,
+  defaultExpanded = false,
   confirmInPane = false,
   openPane,
 }: {
   state: PaneState
   commands: BookRunCommands
   sections?: readonly SectionNode[]
+  defaultExpanded?: boolean
   confirmInPane?: boolean
   openPane?: () => void
 }) {
@@ -157,55 +208,76 @@ export function BookRunPanel({
       aria-label="Whole book"
       data-run={b.status}
     >
-      <BookRunSummary bookRun={b} confirmInPane={confirmInPane} />
-      {b.status === 'confirm' ? (
-        confirmInPane ? (
-          <div className="illus-book-run-actions">
-            {s.open ? (
+      <div className="illus-run-overview">
+        <BookRunSummary bookRun={b} confirmInPane={confirmInPane} />
+        {b.status === 'confirm' ? (
+          confirmInPane ? (
+            <div className="illus-book-run-actions">
+              {s.open ? (
+                <button onClick={c.bookCancel}>Cancel</button>
+              ) : (
+                <button onClick={openPane}>Open Illustrate pane</button>
+              )}
+            </div>
+          ) : (
+            <div className="illus-book-run-confirm">
+              <p>
+                This uses {b.estimate === null ? 'some' : `about ${b.estimate}`}{' '}
+                requests from your ChatGPT plan (the 5-hour window is shared
+                with ChatGPT). It runs while this book is open, even with this
+                pane closed. Your current section goes first. If you reach your
+                plan limit, the run pauses until you resume it.
+              </p>
+              <button onClick={c.bookStart}>
+                <FiPlay aria-hidden /> Start
+              </button>
               <button onClick={c.bookCancel}>Cancel</button>
-            ) : (
-              <button onClick={openPane}>Open Illustrate pane</button>
+            </div>
+          )
+        ) : (
+          <div className="illus-book-run-actions">
+            {(b.status === 'idle' ||
+              (b.status === 'preparing' && !b.queued)) && (
+              <button
+                onClick={c.bookConfirm}
+                disabled={!canStartBookRun(s, online)}
+              >
+                <FiLayers aria-hidden /> Illustrate whole book
+              </button>
+            )}
+            {working && (
+              <button onClick={c.bookPause}>
+                <FiPause aria-hidden /> Pause
+              </button>
+            )}
+            {paused && (
+              <button onClick={c.bookResume}>
+                <FiPlay aria-hidden /> Resume
+              </button>
+            )}
+            {b.status === 'error' && (
+              <button onClick={c.bookRetry}>
+                <FiRefreshCw aria-hidden /> Retry
+              </button>
+            )}
+            {b.status === 'done' && b.failedItems > 0 && (
+              <button onClick={c.bookStart}>
+                <FiRefreshCw aria-hidden /> Retry failed
+              </button>
+            )}
+            {(working ||
+              paused ||
+              (b.status === 'preparing' && b.queued !== null)) && (
+              <StopControl key={`${s.bookId}:${b.status}`} stop={c.bookStop} />
             )}
           </div>
-        ) : (
-          <div className="illus-book-run-confirm">
-            <p>
-              This uses {b.estimate === null ? 'some' : `about ${b.estimate}`}{' '}
-              requests from your ChatGPT plan (the 5-hour window is shared with
-              ChatGPT). It runs while this book is open, even with this pane
-              closed; the section you’re reading always goes first. If the plan
-              limit is reached it pauses until you resume.
-            </p>
-            <button onClick={c.bookStart}>Start</button>
-            <button onClick={c.bookCancel}>Cancel</button>
-          </div>
-        )
-      ) : (
-        <div className="illus-book-run-actions">
-          {(b.status === 'idle' || (b.status === 'preparing' && !b.queued)) && (
-            <button
-              onClick={c.bookConfirm}
-              disabled={!canStartBookRun(s, online)}
-            >
-              Illustrate whole book
-            </button>
-          )}
-          {working && <button onClick={c.bookPause}>Pause</button>}
-          {paused && <button onClick={c.bookResume}>Resume</button>}
-          {b.status === 'error' && <button onClick={c.bookRetry}>Retry</button>}
-          {b.status === 'done' && b.failedItems > 0 && (
-            <button onClick={c.bookStart}>Retry failed</button>
-          )}
-          {(working ||
-            paused ||
-            (b.status === 'preparing' && b.queued !== null)) && (
-            <StopControl key={`${s.bookId}:${b.status}`} stop={c.bookStop} />
-          )}
-        </div>
-      )}
+        )}
+      </div>
       {!confirmInPane && (
         <BookRunSections
           sections={sections}
+          defaultExpanded={defaultExpanded}
+          currentId={s.section?.sectionId}
           bookRun={b}
           navigate={c.goToSection}
         />
@@ -230,62 +302,132 @@ function StopControl({ stop }: { stop(): void }) {
       <button onClick={() => setConfirm(false)}>Keep running</button>
     </div>
   ) : (
-    <button onClick={() => setConfirm(true)}>Stop</button>
+    <button onClick={() => setConfirm(true)}>
+      <FiSquare aria-hidden /> Stop
+    </button>
   )
 }
 
 function BookRunSections({
+  defaultExpanded,
+  currentId,
   sections,
   bookRun: b,
   navigate,
 }: {
+  defaultExpanded: boolean
+  currentId?: string
   sections: readonly SectionNode[]
   bookRun: BookRunState
   navigate(id: string): void
 }) {
   const [expanded, setExpanded] = React.useState(() => {
     try {
-      return localStorage.getItem(EXPANDED_KEY) === 'true'
+      const saved = localStorage.getItem(EXPANDED_KEY)
+      return saved === null ? defaultExpanded : saved === 'true'
     } catch {
-      return false
+      return defaultExpanded
     }
   })
   const [filter, setFilter] = React.useState<BookRunFilter>('all')
+  const [query, setQuery] = React.useState('')
+  const search = query.trim().toLocaleLowerCase()
   const groups = React.useMemo(
     () => groupBookRunSections(sections, b.sections),
     [sections, b.sections],
   )
-  const filtered = React.useMemo(
-    () => filterBookRunGroups(groups, filter),
-    [groups, filter],
-  )
+  const filtered = React.useMemo(() => {
+    const matching = filterBookRunGroups(groups, filter)
+    if (!search) return matching
+    return matching
+      .map((group) =>
+        group.title.toLocaleLowerCase().includes(search)
+          ? group
+          : {
+              ...group,
+              rows: group.rows.filter((row) =>
+                row.title.toLocaleLowerCase().includes(search),
+              ),
+            },
+      )
+      .filter((group) => group.rows.length)
+  }, [groups, filter, search])
+  const clearFilters = () => {
+    setQuery('')
+    setFilter('all')
+  }
+  const list = React.useRef<HTMLDivElement>(null)
+  React.useEffect(() => {
+    if (list.current) list.current.scrollTop = 0
+  }, [filter, search])
+  const [findCurrent, setFindCurrent] = React.useState(false)
+  React.useEffect(() => {
+    if (findCurrent) {
+      list.current?.querySelector<HTMLButtonElement>('[aria-current]')?.focus()
+      setFindCurrent(false)
+    }
+  }, [findCurrent])
   const running = React.useMemo(() => new Set(b.inProgress), [b.inProgress])
   const listId = React.useId()
   return (
     <div className="illus-book-run-sections">
-      <button
-        aria-expanded={expanded}
-        aria-controls={listId}
-        onClick={() => {
-          const next = !expanded
-          setExpanded(next)
-          try {
-            localStorage.setItem(EXPANDED_KEY, String(next))
-          } catch {
-            /* Storage can be unavailable. */
-          }
-        }}
-      >
-        <span aria-hidden="true">{expanded ? '▾' : '▸'}</span> Sections
-      </button>
+      <div className="illus-run-tools">
+        <button
+          aria-expanded={expanded}
+          aria-controls={listId}
+          onClick={() => {
+            const next = !expanded
+            setExpanded(next)
+            try {
+              localStorage.setItem(EXPANDED_KEY, String(next))
+            } catch {
+              /* Storage can be unavailable. */
+            }
+          }}
+        >
+          <FiChevronDown aria-hidden /> Sections
+        </button>
+        {expanded && (
+          <>
+            <div className="illus-run-search">
+              <FiSearch aria-hidden />
+              <input
+                aria-label="Search sections"
+                placeholder="Search"
+                type="search"
+                value={query}
+                onChange={(event) => setQuery(event.currentTarget.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Escape' && query) {
+                    event.preventDefault()
+                    setQuery('')
+                  }
+                }}
+              />
+            </div>
+            {currentId && currentId in b.sections && (
+              <button
+                aria-label="Find current section"
+                title="Find current section"
+                onClick={() => {
+                  clearFilters()
+                  setFindCurrent(true)
+                }}
+              >
+                <FiCrosshair aria-hidden />
+              </button>
+            )}
+          </>
+        )}
+      </div>
       {expanded && (
-        <div id={listId}>
+        <div id={listId} className="illus-run-browser">
           <div
             className="illus-book-run-filters"
             role="group"
             aria-label="Filter sections"
           >
-            {(['all', 'failed', 'pending', 'done'] as const).map((value) => (
+            {(['all', 'pending', 'done', 'failed'] as const).map((value) => (
               <button
                 key={value}
                 aria-pressed={filter === value}
@@ -296,6 +438,7 @@ function BookRunSections({
             ))}
           </div>
           <div
+            ref={list}
             className="illus-book-run-list"
             aria-label="Run sections"
             role="region"
@@ -304,7 +447,10 @@ function BookRunSections({
             {filtered.length ? (
               filtered.map((group) => (
                 <div key={group.id}>
-                  <h4>{group.title}</h4>
+                  {!group.rows.some((row) => row.id === group.id) &&
+                    group.rows[0]?.title !== group.title && (
+                      <h4>{group.title}</h4>
+                    )}
                   <ul>
                     {group.rows.map((row) => (
                       <SectionRow
@@ -312,6 +458,8 @@ function BookRunSections({
                         id={row.id}
                         title={row.title}
                         status={row.status}
+                        current={row.id === currentId}
+                        root={row.id === group.id}
                         running={
                           running.has(row.id) || row.status === 'running'
                         }
@@ -323,11 +471,16 @@ function BookRunSections({
                 </div>
               ))
             ) : (
-              <p>
-                {groups.length
-                  ? 'No sections match this filter.'
-                  : 'Sections appear when the book is ready.'}
-              </p>
+              <div className="illus-run-empty">
+                <p role="status">
+                  {groups.length
+                    ? 'No sections match this filter.'
+                    : 'Sections appear when the book is ready.'}
+                </p>
+                {groups.length > 0 && (
+                  <button onClick={clearFilters}>Clear filters</button>
+                )}
+              </div>
             )}
           </div>
         </div>
@@ -337,38 +490,45 @@ function BookRunSections({
 }
 
 const STATUS = {
-  pending: { icon: '○', text: 'Pending' },
-  running: { icon: '◌', text: 'Running' },
-  done: { icon: '✓', text: 'Done' },
-  cached: { icon: '↺', text: 'Cached' },
-  failed: { icon: '!', text: 'Failed' },
-  'no-visual': { icon: '−', text: 'No visual' },
+  pending: { icon: FiCircle, text: 'Pending' },
+  running: { icon: FiLoader, text: 'Running' },
+  done: { icon: FiCheckCircle, text: 'Done' },
+  cached: { icon: FiClock, text: 'Cached' },
+  failed: { icon: FiAlertCircle, text: 'Failed' },
+  'no-visual': { icon: FiMinusCircle, text: 'No visual' },
 }
 const SectionRow = React.memo(function SectionRow({
   id,
   title,
   status,
+  current,
+  root,
   running,
   cursor,
   navigate,
 }: BookRunRow & {
+  current: boolean
+  root: boolean
   running: boolean
   cursor: boolean
   navigate(id: string): void
 }) {
+  const Icon = running ? FiLoader : STATUS[status].icon
   return (
     <li
+      data-root={root || undefined}
       data-status={status}
       data-running={running || undefined}
       data-cursor={cursor || undefined}
     >
-      <button onClick={() => navigate(id)}>
-        <span
-          aria-hidden="true"
+      <button
+        aria-current={current ? 'location' : undefined}
+        onClick={() => navigate(id)}
+      >
+        <Icon
+          aria-hidden
           className={running ? 'illus-run-spinner' : undefined}
-        >
-          {STATUS[status].icon}
-        </span>
+        />
         <span className="illus-run-section-title">{title}</span>{' '}
         <span className="illus-run-section-status">
           {STATUS[status].text}

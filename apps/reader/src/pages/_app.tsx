@@ -2,6 +2,8 @@ import './styles.css'
 import 'react-photo-view/dist/react-photo-view.css'
 import 'katex/dist/katex.min.css'
 import '../illustrate/styles.css'
+import './flow.css'
+import '../illustrate/book-run.css'
 
 import { LiteralProvider } from '@literal-ui/core'
 import type { AppProps } from 'next/app'
@@ -35,12 +37,19 @@ export default function MyApp({ Component, pageProps }: AppProps) {
 }
 
 // Replaces Sentry's boundary (W11 removed Sentry): errors stay on this machine.
-class ErrorBoundary extends ReactComponent<React.PropsWithChildren, { failed: boolean }> {
+class ErrorBoundary extends ReactComponent<
+  React.PropsWithChildren,
+  { failed: boolean }
+> {
   state = { failed: false }
   static getDerivedStateFromError() {
     return { failed: true }
   }
   render() {
-    return this.state.failed ? <div>Something went wrong.</div> : this.props.children
+    return this.state.failed ? (
+      <div>Something went wrong.</div>
+    ) : (
+      this.props.children
+    )
   }
 }

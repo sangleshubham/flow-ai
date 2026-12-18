@@ -26,12 +26,23 @@ export const Pane = forwardRef<HTMLDivElement, PaneProps>(function Pane(
     <div
       className={clsx('Pane scroll-parent group', size && 'shrink-0')}
       style={{
-        height: expanded ? size : 24,
+        height: expanded ? size : 38,
       }}
     >
       <div
         role="button"
-        className="flex h-6 shrink-0 items-center"
+        tabIndex={0}
+        aria-expanded={expanded}
+        onKeyDown={(e) => {
+          if (
+            e.target === e.currentTarget &&
+            (e.key === 'Enter' || e.key === ' ')
+          ) {
+            e.preventDefault()
+            setExpanded((value) => !value)
+          }
+        }}
+        className="pane-heading flex shrink-0 items-center"
         onClick={() => setExpanded((e) => !e)}
       >
         <Twisty expanded={expanded} />
@@ -79,7 +90,7 @@ export function PaneView({
     <>
       <div
         className={clsx(
-          'flex items-center justify-between px-5 py-2.5',
+          'sidebar-title flex items-center justify-between px-5 py-2.5',
           className,
         )}
       >
@@ -88,7 +99,7 @@ export function PaneView({
           className="text-on-surface"
           style={{ fontSize: scale(11, 12) }}
         >
-          {name?.toUpperCase()}
+          {name}
         </h2>
         {actions && <ActionBar actions={actions} className="-mr-1" />}
       </div>

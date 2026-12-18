@@ -18,5 +18,5 @@ export function useSourceColor() {
     [setSettings],
   )
 
-  return { sourceColor: theme?.source ?? '#0ea5e9', setSourceColor }
+  return { sourceColor: theme?.source ?? '#e65027', setSourceColor }
 }

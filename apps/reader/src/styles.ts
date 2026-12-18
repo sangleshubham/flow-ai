@@ -12,9 +12,10 @@ export const defaultStyle = {
   },
   body: {
     background: 'transparent',
+    'line-height': '1.55',
   },
   'a:any-link': {
-    color: '#3b82f6 !important',
+    color: '#3372c4 !important',
     'text-decoration': 'none !important',
   },
   '::selection': {

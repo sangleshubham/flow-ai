@@ -11,6 +11,7 @@ import {
 import React from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { BookRunPanel } from './BookRunPanel'
 import { PaneContent, QualityWarning } from './PaneContent'
 import type { PaneCommands } from './PaneContent'
 import { createPaneState, PANE_STATES } from './state'
@@ -368,6 +369,8 @@ describe('whole-book bar (ADR 0057)', () => {
     s.bookRun.cachedCount = 3
     edit(s)
     render(<PaneContent state={s} commands={c} renderVisual={() => null} />)
+    const toggle = screen.queryByRole('button', { name: 'Whole book' })
+    if (toggle) fireEvent.click(toggle)
     return c
   }
   const region = () => screen.getByRole('region', { name: 'Whole book' })
@@ -378,12 +381,13 @@ describe('whole-book bar (ADR 0057)', () => {
       name: 'Illustrate whole book',
     }) as HTMLButtonElement
 
-  it('sits between the header and the meta line, and is hidden without a book or with the flag off', () => {
+  it('switches between the chapter and book, and hides the switch without a book or flag', () => {
     bar(() => {})
-    const pane = screen.getByRole('region', { name: 'Illustrate' })
-    const kids = Array.from(pane.children)
-    expect(kids.indexOf(region())).toBe(1)
-    expect(kids[2]!.className).toBe('illus-meta')
+    expect(region()).toBeDefined()
+    expect(document.querySelector('.illus-meta')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Illustration' }))
+    expect(screen.queryByRole('region', { name: 'Whole book' })).toBeNull()
+    expect(document.querySelector('.illus-meta')).toBeDefined()
     cleanup()
     bar((s) => {
       s.preferences.flags = { ...s.preferences.flags, wholeBook: false }
@@ -613,14 +617,7 @@ describe('book progress panel', () => {
         parentId: ordinal ? 'a' : undefined,
       }),
     )
-    const ui = () => (
-      <PaneContent
-        state={s}
-        commands={c}
-        sections={sections}
-        renderVisual={() => null}
-      />
-    )
+    const ui = () => <BookRunPanel state={s} commands={c} sections={sections} />
     return { s, c, ui, ...render(ui()) }
   }
   it('offers Stop during preparation only when a start is queued', () => {

@@ -1,0 +1,368 @@
+/* Shared run controls. Only the pane includes the section browser. */
+.illus-book-run {
+  --run-done: #176f51;
+  --run-cache: #5855a7;
+  --run-error: #b73b31;
+  --run-active: #b03816;
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 20px clamp(14px, 2vw, 24px) 10px;
+  color: var(--flow-ink);
+  font: 13px/1.5 var(--flow-sans);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.dark .illus-book-run {
+  --run-done: #77d8b6;
+  --run-cache: #b4afff;
+  --run-error: #ff9890;
+  --run-active: #ffad8f;
+}
+.illus-settings .illus-book-run {
+  flex: none;
+  padding: 14px 0;
+}
+.illus-book-run :is(p, ul, h3, h4) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.illus-book-run button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 34px;
+  margin: 0;
+  padding: 6px 11px;
+  font: inherit;
+  font-weight: 500;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: inherit;
+  background: transparent;
+  transition: background-color 140ms, color 140ms;
+}
+.illus-book-run button:hover:enabled {
+  background: var(--flow-surface);
+}
+.illus-book-run button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.illus-book-run :is(button, .illus-book-run-list):focus-visible {
+  outline: 2px solid var(--flow-accent);
+  outline-offset: -2px;
+}
+.illus-book-run svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+}
+.illus-run-overview {
+  display: grid;
+  align-items: center;
+  gap: 10px;
+  color: var(--flow-muted);
+}
+.illus-book-run-summary {
+  display: contents;
+}
+.illus-book-run-summary h3,
+.illus-book-run-status {
+  font-size: 17px;
+  letter-spacing: -0.025em;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--flow-ink);
+}
+.illus-settings .illus-book-run-status,
+.illus-book-run:is([data-run='paused-limit'], [data-run='preparing'])
+  .illus-book-run-status {
+  font-size: 14px;
+  letter-spacing: 0;
+}
+.illus-book-run-summary h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.illus-book-run[data-run='error'] .illus-book-run-status {
+  color: var(--run-error);
+}
+.illus-book-run progress {
+  display: block;
+  width: 100%;
+  height: 6px;
+  border: none;
+  border-radius: 10px;
+  overflow: hidden;
+  accent-color: var(--flow-accent);
+}
+.illus-book-run progress[value] {
+  appearance: none;
+  background: var(--flow-border);
+}
+.illus-book-run progress[value]::-webkit-progress-bar {
+  background: var(--flow-border);
+}
+.illus-book-run progress::-webkit-progress-value {
+  border-radius: 10px;
+  background: var(--flow-accent);
+}
+.illus-book-run progress::-moz-progress-bar {
+  background: var(--flow-accent);
+}
+.illus-book-run-breakdown,
+.illus-book-run-breakdown li,
+.illus-book-run-actions,
+.illus-book-run-confirm,
+.illus-book-run-stop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.illus-book-run-breakdown {
+  gap: 6px 16px;
+  font-size: 12px;
+}
+.illus-book-run-breakdown li {
+  gap: 5px;
+}
+.illus-book-run :is(li svg, .illus-run-section-status) {
+  color: var(--run-color, var(--flow-muted));
+}
+.illus-book-run [data-status='done'] {
+  --run-color: var(--run-done);
+}
+.illus-book-run [data-status='cached'] {
+  --run-color: var(--run-cache);
+}
+.illus-book-run [data-status='failed'] {
+  --run-color: var(--run-error);
+}
+.illus-book-run [data-running] {
+  --run-color: var(--run-active);
+}
+.illus-book-run-actions:empty {
+  display: none;
+}
+.illus-run-overview button {
+  background: var(--flow-paper);
+  color: var(--flow-ink);
+  border-color: var(--flow-border);
+}
+.illus-run-overview button:first-of-type {
+  background: var(--flow-ink);
+  color: var(--flow-paper);
+  border-color: transparent;
+}
+.illus-run-overview button:first-of-type:enabled:hover {
+  background: color-mix(in srgb, var(--flow-ink), var(--flow-paper) 14%);
+}
+.illus-book-run-stop,
+.illus-run-overview p {
+  flex-basis: 100%;
+}
+.illus-book-run-stop button:first-of-type {
+  background: var(--run-error);
+}
+.illus-book-run-stop button:first-of-type:enabled:hover {
+  background: color-mix(in srgb, var(--run-error), var(--flow-ink) 20%);
+}
+
+/* Keep actions on the status line where their labels fit. */
+@container (min-width: 470px) {
+  .illus-book-run:not([data-run='confirm']) .illus-run-overview {
+    grid-template-columns: 1fr auto;
+  }
+  .illus-run-overview :is(h3, p, progress, ul, .illus-book-run-actions) {
+    grid-column: 1 / -1;
+  }
+  .illus-book-run:not([data-run='confirm'])
+    .illus-run-overview:not(:has(h3, .illus-book-run-stop))
+    .illus-book-run-status {
+    grid-column: 1;
+  }
+  .illus-book-run:not([data-run='confirm'])
+    .illus-run-overview:not(:has(h3, .illus-book-run-stop))
+    .illus-book-run-actions {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}
+
+.illus-book-run-sections,
+.illus-run-browser {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+.illus-book-run-sections {
+  margin-top: 20px;
+  padding-top: 15px;
+  border-top: 1px solid var(--flow-border);
+}
+.illus-run-tools,
+.illus-run-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.illus-run-tools button {
+  padding: 6px;
+}
+.illus-run-tools button[aria-expanded] {
+  margin-right: auto;
+  padding-left: 0;
+  color: var(--flow-ink);
+  font-size: 15px;
+  letter-spacing: -0.02em;
+  font-weight: 600;
+}
+.illus-run-tools button[aria-expanded] svg {
+  transition: transform 180ms;
+}
+.illus-run-tools button[aria-expanded='false'] svg {
+  transform: rotate(-90deg);
+}
+.illus-run-search {
+  min-width: 0;
+  max-width: 220px;
+  flex: 1;
+  padding: 0 9px;
+  border: 1px solid var(--flow-border);
+  border-radius: 8px;
+  color: var(--flow-muted);
+  background: var(--flow-paper);
+}
+.illus-run-search:focus-within {
+  border-color: var(--flow-accent);
+}
+.illus-run-search input {
+  min-width: 0;
+  width: 100%;
+  height: 32px;
+  color: var(--flow-ink);
+  font: inherit;
+  background: transparent;
+  border: 0;
+  outline: none;
+}
+.illus-run-search input::placeholder {
+  color: var(--flow-muted);
+}
+.illus-book-run-filters {
+  display: flex;
+  gap: 4px;
+  margin: 12px 0 8px;
+  color: var(--flow-muted);
+}
+.illus-book-run-filters button {
+  font-size: 12px;
+  padding: 4px 9px;
+  min-height: 30px;
+}
+.illus-book-run-filters button[aria-pressed='true'] {
+  color: var(--flow-ink);
+  background: var(--flow-tint);
+  font-weight: 600;
+}
+.illus-book-run-list {
+  flex: 1 0 144px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--flow-border) transparent;
+  overscroll-behavior: contain;
+}
+.illus-book-run-list > div + div {
+  border-top: 1px solid var(--flow-border);
+}
+.illus-book-run-list h4 {
+  padding: 10px 8px 4px;
+  font-weight: 600;
+}
+.illus-book-run-list li button {
+  display: grid;
+  grid-template-columns: 15px minmax(0, 1fr) minmax(0, auto);
+  width: 100%;
+  min-height: 41px;
+  text-align: left;
+  padding: 8px;
+  gap: 10px;
+  font-weight: 400;
+}
+.illus-book-run-list li:not([data-root]) button {
+  padding-inline-start: 22px;
+}
+.illus-book-run-list [data-root] .illus-run-section-title {
+  font-weight: 600;
+}
+.illus-book-run-list button[aria-current] {
+  background: var(--flow-tint);
+}
+.illus-book-run-list [data-cursor] button {
+  box-shadow: inset 2px 0 var(--flow-accent);
+}
+.illus-book-run-list [data-status='pending'] svg {
+  width: 12px;
+  opacity: 0.68;
+}
+.illus-run-section-status {
+  font-size: 12px;
+  text-align: right;
+}
+.illus-run-empty {
+  padding: 24px 0;
+  text-align: center;
+  color: var(--flow-muted);
+}
+.illus-run-empty button {
+  text-decoration: underline;
+  color: var(--flow-ink);
+}
+@container (max-width: 350px) {
+  .illus-book-run-breakdown {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .illus-book-run-filters button {
+    flex: 1;
+    padding-inline: 4px;
+  }
+  .illus-book-run-list li:not([data-root]) button {
+    padding-inline-start: 12px;
+  }
+  .illus-run-section-status {
+    max-width: 72px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .illus-book-run progress::-webkit-progress-value {
+    transition: width 360ms ease-out;
+  }
+  .illus-run-browser,
+  .illus-book-run-stop,
+  .illus-book-run-confirm {
+    animation: illus-run-open 180ms ease-out;
+  }
+  .illus-run-spinner {
+    animation: illus-run-spin 1.5s linear infinite;
+  }
+}
+@keyframes illus-run-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes illus-run-open {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+}

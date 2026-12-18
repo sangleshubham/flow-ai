@@ -7,7 +7,12 @@ export default function Document() {
     // so we should set background on `html`
     <Html className="bg-default">
       <Head>
-        <link rel="icon" href="/icons/192.png"></link>
+        <link
+          rel="icon"
+          type="image/x-icon"
+          sizes="16x16 32x32 48x48"
+          href="/favicon.ico?v=flow-ai"
+        />
         <PWA />
         <PreventFlash />
       </Head>
@@ -24,7 +29,7 @@ function PWA() {
     <>
       <link rel="manifest" href="/manifest.json" />
       <meta id="theme-color" name="theme-color" content={background.light} />
-      <link rel="apple-touch-icon" href="/icons/192.png" />
+      <link rel="apple-touch-icon" href="/icons/192.png?v=flow-ai" />
     </>
   )
 }

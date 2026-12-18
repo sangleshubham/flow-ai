@@ -116,13 +116,18 @@ it('wires Stop and section links from the open panel to runtime commands', () =>
   pane.bookRun.status = 'illustrating'
   pane.bookRun.sections = { target: 'running' }
   render(<IllustratePane />)
+  fireEvent.click(screen.getByRole('button', { name: 'Whole book' }))
   fireEvent.click(screen.getByRole('button', { name: 'Stop' }))
   expect(stopBookRun).not.toHaveBeenCalled()
   fireEvent.click(screen.getByRole('button', { name: 'Stop run' }))
   expect(stopBookRun).toHaveBeenCalledOnce()
-  fireEvent.click(screen.getByRole('button', { name: /Sections/ }))
   fireEvent.click(
     screen.getByRole('button', { name: 'A target section Running' }),
   )
   expect(goToSection).toHaveBeenCalledWith('target')
+  expect(
+    screen
+      .getByRole('button', { name: 'Illustration' })
+      .getAttribute('aria-pressed'),
+  ).toBe('true')
 })

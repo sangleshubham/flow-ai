@@ -5,6 +5,7 @@ import {
   bookRunBreakdown,
   bookRunEtaMs,
   bookRunPercent,
+  bookRunText,
   filterBookRunGroups,
   formatElapsed,
   formatEta,
@@ -13,6 +14,13 @@ import {
 import { createBookRunState } from './state'
 
 describe('book run view helpers', () => {
+  it('counts a no-visual decision as processed without claiming an illustration', () => {
+    const b = createBookRunState()
+    b.total = 3
+    b.noVisual = 1
+    b.cachedCount = 2
+    expect(bookRunText(b)).toBe('2 of 3 sections processed')
+  })
   it('counts each section once, keeping cached and no-visual separate', () => {
     const b = createBookRunState()
     b.sections = {

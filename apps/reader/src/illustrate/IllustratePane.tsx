@@ -1,4 +1,6 @@
 import React, { useEffect } from 'react'
+import { createPortal } from 'react-dom'
+import { RiMagicLine } from 'react-icons/ri'
 import { useSnapshot } from 'valtio'
 
 import { useSplitViewItem } from '../components/base'
@@ -40,7 +42,9 @@ const navigateToSection = (id: string) => {
   void goToSection(id)
 }
 
-export function IllustratePane() {
+export function IllustratePane({
+  toggleSlot,
+}: { toggleSlot?: HTMLDivElement | null } = {}) {
   const s = useSnapshot(pane) as unknown as PaneState
   const r = useReaderSnapshot()
   const { size } = useSplitViewItem('IllustratePane', {
@@ -49,7 +53,7 @@ export function IllustratePane() {
         ? 560
         : Math.round(window.innerWidth * 0.45),
     minSize: 320,
-    visible: s.open,
+    visible: s.open && !!r.focusedBookTab,
   })
   useEffect(() => {
     void loadPreferences().catch((e) => {
@@ -64,29 +68,37 @@ export function IllustratePane() {
     s.open || (!!focusedBookId && s.runningBooks.includes(focusedBookId))
   useEffect(() => {
     const tab = reader.focusedBookTab
-    if (keepAlive && tab?.rendition && tab.epub) void activate(tab as any)
+    if (keepAlive && tab?.renditionAttached && tab.rendition && tab.epub)
+      void activate(tab as any)
     else {
       deactivate()
       if (!pane.pinned) pane.status = 'idle'
     }
     return deactivate
-  }, [r.focusedBookTab?.id, r.focusedBookTab?.rendition, keepAlive])
+  }, [
+    r.focusedBookTab?.id,
+    r.focusedBookTab?.rendition,
+    r.focusedBookTab?.renditionAttached,
+    keepAlive,
+  ])
   useEffect(() => {
     if (!s.open) return paneClosed()
     // Over a live runtime this only reopens the pane (`activate` is idempotent per tab). It also retries
     // an activation that failed while the pane was closed, which the effect above would not redo.
     const tab = reader.focusedBookTab
-    if (tab?.rendition && tab.epub) void activate(tab as any)
+    if (tab?.renditionAttached && tab.rendition && tab.epub)
+      void activate(tab as any)
     else paneOpened()
   }, [s.open])
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
+      if (!reader.focusedBookTab) return
       if (e.altKey && e.key.toLowerCase() === 'i') {
         e.preventDefault()
         togglePane()
       }
       if (e.key === 'Escape' && pane.open && !e.defaultPrevented) {
-        pane.open = false
+        togglePane()
       }
     }
     window.addEventListener('keydown', key)
@@ -111,7 +123,7 @@ export function IllustratePane() {
       documents.forEach((doc) => doc.removeEventListener('keydown', key))
     }
   }, [r.focusedBookTab?.rendition])
-  // Closed, the toggle is an in-flow rail beside the book, so it never covers Flow's own top-bar buttons.
+  if (!r.focusedTab && !r.focusedBookTab) return null
   if (!s.open) {
     if (!r.focusedBookTab) return null
     const b = s.bookRun
@@ -119,7 +131,7 @@ export function IllustratePane() {
     const label = showRun
       ? `Open Illustrate. ${bookRunText(b)}${b.message ? ` ${b.message}` : ''}`
       : 'Open Illustrate'
-    return (
+    const toggle = (
       <div className="illus-rail">
         <button
           className="illus-toggle"
@@ -128,16 +140,19 @@ export function IllustratePane() {
           title={label}
           aria-keyshortcuts="Alt+I"
         >
+          <RiMagicLine size={18} />{' '}
           <span className="illus-toggle-label">Illustrate</span>
           {showRun && <BookRunBadge bookRun={b} />}
         </button>
       </div>
     )
+    return toggleSlot ? createPortal(toggle, toggleSlot) : toggle
   }
-
+  if (!r.focusedBookTab && s.bookRun.status !== 'confirm') return null
   return (
     <div className="illus-pane-slot" style={{ width: size }}>
       <PaneContent
+        key={s.bookId ?? 'preparing'}
         state={s}
         sections={activeSections()}
         commands={{

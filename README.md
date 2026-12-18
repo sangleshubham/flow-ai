@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="apps/reader/public/flow-ai-logo-dark.png" />
+    <img src="apps/reader/public/flow-ai-logo.png" alt="" width="330" />
+  </picture>
+</p>
+
 <h1 align="center">Flow AI: an illustrated EPUB reader</h1>
 
 <p align="center">A browser EPUB reader for technical books. Next to the book, a side pane explains the section you are reading with diagrams, step animations and executed code traces, and every part of it links back to the text it came from.</p>
