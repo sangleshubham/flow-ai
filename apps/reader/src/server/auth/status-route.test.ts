@@ -59,7 +59,12 @@ describe('/auth/chatgpt/status without sign-in configuration', () => {
 describe('/auth/chatgpt/* on a remote reader (paste sign-in, ADR 0047)', () => {
   function run(
     action: string,
-    o: { method?: string; body?: unknown; server: unknown },
+    o: {
+      method?: string
+      body?: unknown
+      server: unknown
+      query?: Record<string, string>
+    },
   ) {
     vi.mocked(getIllusServer).mockResolvedValueOnce(o.server as never)
     const out: {
@@ -82,7 +87,7 @@ describe('/auth/chatgpt/* on a remote reader (paste sign-in, ADR 0047)', () => {
     }
     const req = {
       method: o.method ?? 'GET',
-      query: { action },
+      query: { action, ...o.query },
       headers: {},
       cookies: { illus_chatgpt_pending: 'sealed' },
       body: o.body,
@@ -118,6 +123,59 @@ describe('/auth/chatgpt/* on a remote reader (paste sign-in, ADR 0047)', () => {
     expect(out.html).toContain('href="https://auth.test/authorize?a=1&#38;b=2"')
     expect(out.html).toContain('action="/auth/chatgpt/paste"')
     expect(out.cookies).toMatch(/^illus_chatgpt_pending=sealed;/)
+  })
+
+  it('a desktop listener opens ChatGPT directly and preserves the browser cookie', async () => {
+    const listener = 'b'.repeat(32)
+    const remote = server()
+    const start = vi.spyOn(remote.auth, 'start')
+    const out = await run('start', { server: remote, query: { listener } })
+    expect(start).toHaveBeenCalledWith({ listener, next: '/' })
+    expect(out).toMatchObject({
+      status: 302,
+      location: 'https://auth.test/authorize?a=1&b=2',
+    })
+    expect(out.cookies).toMatch(/^illus_chatgpt_pending=sealed;/)
+    const bad = await run('start', {
+      server: remote,
+      query: { listener: 'https://example.org' },
+    })
+    expect(bad.status).toBe(400)
+  })
+
+  it('returns the callback to the configured localhost origin without a query string', async () => {
+    vi.stubEnv('ILLUS_PUBLIC_URL', 'http://localhost:7127')
+    try {
+      const out = await run('callback', {
+        server: { ...server(), pasteSignin: false },
+        query: { state: 's', code: 'c' },
+      })
+      expect(out.location).toBe(
+        'http://localhost:7127/auth/chatgpt/finish#state=s&code=c',
+      )
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
+
+  it('uses the sealed attempt and the original callback checks on automatic return', async () => {
+    const callback = vi.fn(async () => ({ sub: 'me', email: 'me@x' }))
+    const remote = { ...server(callback), access: 'open' }
+    const finish = await run('finish', { server: remote })
+    expect(finish.html).toContain('src="/flow-signin-return.js"')
+    expect(finish.html).toContain('action="/auth/chatgpt/callback"')
+    expect(callback).not.toHaveBeenCalled()
+    const response = 'code=c%2B1&state=s&client_id=oaiapp_test'
+    const result = await run('callback', {
+      server: remote,
+      method: 'POST',
+      body: { response },
+    })
+    expect(callback).toHaveBeenCalledWith(
+      new URLSearchParams(response),
+      'sealed',
+    )
+    expect(result).toMatchObject({ status: 303, location: '/' })
   })
 
   it('paste completes sign-in with the pasted query and the pending cookie', async () => {

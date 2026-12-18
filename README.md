@@ -216,7 +216,7 @@ docker compose up -d --build
 
 - The container listens on `127.0.0.1:3000` only.
 - On first start, the entrypoint generates `ILLUS_TOKEN_ENC_KEY` and `ILLUS_SESSION_SECRET` and keeps them in the `illus-data` volume. Back up that volume and keep it private.
-- On a remote URL, ChatGPT sign-in ends on a `http://127.0.0.1:7199/...` page that fails to load. That is expected: paste the full address into the reader's form within ten minutes.
+- On an HTTPS reader, choose **Sign in without pasting a URL** on the login page. The [desktop helper](docs/setup-chatgpt-signin.md#automatic-return-on-desktop) opens ChatGPT and automatically returns to your reader. Manual return remains available.
 
 For a VPS reachable only over Tailscale, reverse-proxy timeouts, backups and upgrades, see [`docs/deploy.md`](docs/deploy.md).
 

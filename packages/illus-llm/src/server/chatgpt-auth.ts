@@ -17,7 +17,7 @@ export const AGENT_NAME = 'AI Illustrated Reader'
 export const CALLBACK_PATH = '/auth/chatgpt/callback'
 /**
  * Redirect URI for a reader that is not on `127.0.0.1` (ADR 0047). OpenAI only redirects to a loopback, so the
- * browser lands on this address (where nothing listens) and the user pastes it back into the reader.
+ * desktop helper listens here. Manual sign-in uses the same URI without a listener.
  */
 export const PASTE_REDIRECT_URI = `http://127.0.0.1:7199${CALLBACK_PATH}`
 /** Refresh when the access token expires within this window (§9 step 2). */
@@ -100,6 +100,8 @@ export interface AuthStatus {
 export interface ChatGptAuth {
   /** Authorization URL plus the sealed pending-login value for a short-lived HttpOnly cookie. */
   start(o?: {
+    /** Random identifier for a single local listener (ADR 0068). */
+    listener?: string
     sub?: string
     next?: string
   }): Promise<{ url: string; pending: string }>
@@ -215,7 +217,9 @@ export function createChatGptAuth(o: ChatGptAuthOptions): ChatGptAuth {
       const clientId = issued ?? DYNAMIC_CLIENT_ID
       const verifier = oidc.randomPKCECodeVerifier()
       const pendingLogin: PendingLogin = {
-        state: oidc.randomState(),
+        state:
+          (options?.listener ? options.listener + '.' : '') +
+          oidc.randomState(),
         nonce: oidc.randomNonce(),
         verifier,
         clientId,

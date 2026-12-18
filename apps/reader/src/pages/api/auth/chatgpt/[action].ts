@@ -1,4 +1,4 @@
-// /auth/chatgpt/{start,callback,paste,logout,status} (spec §9 "Sign in with ChatGPT", §17), served here through
+// /auth/chatgpt/{start,callback,finish,paste,logout,status} (spec §9 "Sign in with ChatGPT", §17), served here through
 // the `rewrites()` entry in next.config.js (`locale: false`). Tokens never reach the browser: the
 // browser only ever gets the signed session cookie and a sealed, short-lived pending-login cookie.
 import { AccountRefusedError } from '@illus/llm/server'
@@ -15,6 +15,7 @@ export default async function handler(
   res: NextApiResponse,
 ) {
   res.setHeader('Cache-Control', 'no-store')
+  res.setHeader('Referrer-Policy', 'no-referrer')
   const action = req.query.action
   // Status is polled by the pane, so an unconfigured server answers JSON, not an error page. The
   // configuration error itself is not echoed (it may name env vars or paths).
@@ -77,7 +78,19 @@ export default async function handler(
 
   try {
     if (action === 'start' && req.method === 'GET') {
+      const listener = req.query.listener
+      if (
+        listener !== undefined &&
+        (typeof listener !== 'string' || !/^[a-f0-9]{32}$/.test(listener))
+      )
+        return page(
+          res,
+          400,
+          'Invalid sign-in link',
+          'Restart the desktop helper.',
+        )
       const { url, pending } = await auth.start({
+        ...(server.pasteSignin && listener && { listener }),
         ...(session && { sub: session.sub }),
         next: safeNext(req.query.next),
       })
@@ -87,8 +100,29 @@ export default async function handler(
           process.env.ILLUS_PUBLIC_URL?.startsWith('https:') ? '; Secure' : ''
         }`,
       )
-      return server.pasteSignin ? pastePage(res, url) : res.redirect(302, url)
+      return server.pasteSignin && !listener
+        ? pastePage(res, url)
+        : res.redirect(302, url)
     }
+
+    if (action === 'finish' && req.method === 'GET') {
+      return res
+        .status(200)
+        .setHeader('Content-Type', 'text/html; charset=utf-8')
+        .send(
+          '<!doctype html><meta name="robots" content="noindex"><title>Returning to Flow AI</title>' +
+            '<form id="flow-signin-return" action="/auth/chatgpt/callback" method="post">' +
+            '<input type="hidden" name="response"></form>' +
+            '<p>Finishing sign-in… <a href="/login">Restart sign-in</a></p>' +
+            '<script src="/flow-signin-return.js"></script>',
+        )
+    }
+    if (
+      action === 'callback' &&
+      req.method === 'POST' &&
+      typeof req.body?.response === 'string'
+    )
+      return await signIn(new URLSearchParams(req.body.response))
 
     if (action === 'callback' && req.method === 'GET') {
       const params = new URLSearchParams()
@@ -96,6 +130,16 @@ export default async function handler(
         if (k === 'action') continue
         for (const one of Array.isArray(v) ? v : [v ?? ''])
           params.append(k, one)
+      }
+      const origin = process.env.ILLUS_PUBLIC_URL
+      if (
+        !server.pasteSignin &&
+        origin &&
+        new URL(origin).hostname === 'localhost'
+      ) {
+        const finish = new URL('/auth/chatgpt/finish', origin)
+        finish.hash = params.toString()
+        return res.redirect(303, finish.href)
       }
       return await signIn(params)
     }
@@ -121,14 +165,12 @@ export default async function handler(
         return res
           .status(401)
           .json({ ok: false, code: 'auth', message: 'sign in first' })
-      return res
-        .status(200)
-        .json({
-          ok: true,
-          configured: true,
-          ...(await auth.status(session.sub)),
-          usage: server.usage.forUser(session.sub).summary(),
-        })
+      return res.status(200).json({
+        ok: true,
+        configured: true,
+        ...(await auth.status(session.sub)),
+        usage: server.usage.forUser(session.sub).summary(),
+      })
     }
   } catch (e) {
     if (e instanceof AccountRefusedError)
@@ -141,6 +183,14 @@ export default async function handler(
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 
 function pastePage(res: NextApiResponse, url: string) {
+  const origin = process.env.ILLUS_PUBLIC_URL
+  const helper = origin?.startsWith('https://')
+    ? `<h2>Automatic return on desktop</h2><p>On the computer running your browser, <a download href="/flow-signin.mjs">download the sign-in helper</a> once. With Node.js installed, run this from your downloads folder whenever you need to sign in.</p>` +
+      `<pre style="white-space:pre-wrap;overflow-wrap:anywhere">node flow-signin.mjs ${esc(
+        new URL(origin).origin,
+      )}</pre>` +
+      `<p>Approve access in the browser that opens. It returns to your library automatically.</p><h2>Or finish manually</h2>`
+    : ''
   res
     .status(200)
     .setHeader('Content-Type', 'text/html; charset=utf-8')
@@ -152,6 +202,7 @@ function pastePage(res: NextApiResponse, url: string) {
         `input{width:100%;box-sizing:border-box;padding:.5rem;font:inherit;border:1px solid #ccc;border-radius:6px;margin:.5rem 0}</style>` +
         `<h1>Continue with ChatGPT</h1>` +
         `<p>This reader uses your own ChatGPT plan; your requests count against your ChatGPT usage.</p>` +
+        helper +
         `<p><b>1.</b> Sign in with ChatGPT in a new tab and allow plan usage.</p>` +
         `<p><a class="b" href="${esc(
           url,

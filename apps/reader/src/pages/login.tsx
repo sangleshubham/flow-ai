@@ -1,11 +1,14 @@
 // Sign in with each visitor’s own ChatGPT account (ADR 0055).
 import type { GetServerSideProps } from 'next'
 import Head from 'next/head'
+import { FiArrowUpRight, FiArrowRight, FiGithub } from 'react-icons/fi'
 
+import { FlowLogo } from '../components/FlowLogo'
 import { MIN_PASSWORD_LENGTH, safeNext } from '../security/login'
 import { getIllusServer } from '../server/llm'
 
 interface Props {
+  desktopOrigin: string | null
   chatgpt: boolean
   password: boolean
   next: string
@@ -21,6 +24,7 @@ const ERRORS: Record<string, string> = {
 }
 
 export default function Login({
+  desktopOrigin,
   chatgpt,
   password,
   next,
@@ -29,75 +33,115 @@ export default function Login({
   sourceUrl,
 }: Props) {
   return (
-    <main className="flex min-h-screen items-center justify-center bg-white p-6 text-gray-900">
+    <main className="welcome">
       <Head>
-        <title>Sign in</title>
+        <title>Sign in | Flow AI</title>
         <meta name="robots" content="noindex" />
       </Head>
-      <div className="w-full max-w-xs space-y-4">
-        <h1 className="text-xl font-semibold">Sign in</h1>
-        {open && (
-          <p className="text-sm">
-            Sign in with your ChatGPT account. The reader uses your own plan.
+      <div className="welcome-content">
+        <FlowLogo className="flow-logo" />
+        <section>
+          <h1>
+            See what
+            <br />
+            you <em>read.</em>
+          </h1>
+          <p className="welcome-intro">
+            Open an EPUB and explore the ideas on each page with interactive
+            diagrams and animations.
           </p>
-        )}
-        {error && (
-          <p role="alert" className="text-sm text-red-700">
-            {ERRORS[error] ?? 'Sign-in failed.'}
-          </p>
-        )}
-        {chatgpt && (
-          <a
-            href={`/auth/chatgpt/start?next=${encodeURIComponent(next)}`}
-            className="block w-full rounded-md bg-black px-4 py-2.5 text-center font-medium text-white hover:bg-gray-800"
-          >
-            Continue with ChatGPT
-          </a>
-        )}
-        {password && (
-          <form method="post" action="/api/login" className="space-y-3">
-            <input type="hidden" name="next" value={next} />
-            <label className="block text-sm">
-              Password
-              <input
-                name="password"
-                type="password"
-                autoComplete="current-password"
-                required
-                autoFocus={!chatgpt}
-                className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2"
-              />
-            </label>
-            <button
-              type="submit"
-              className="block w-full rounded-md border border-black px-4 py-2.5 font-medium hover:bg-gray-100"
+          {error && <p role="alert">{ERRORS[error] ?? 'Sign-in failed.'}</p>}
+          {chatgpt && (
+            <a
+              href={`/auth/chatgpt/start?next=${encodeURIComponent(next)}`}
+              className="flow-button"
             >
-              Continue with password
-            </button>
-          </form>
-        )}
-        {!chatgpt && !password && <p className="text-sm">{ERRORS.config}</p>}
-        <footer className="text-sm">
+              Continue with ChatGPT <FiArrowRight size={19} />
+            </a>
+          )}
+          {open && chatgpt && (
+            <p className="welcome-note">Illustrations use your ChatGPT plan.</p>
+          )}
+          {chatgpt && desktopOrigin && (
+            <details className="welcome-helper">
+              <summary>Sign in without pasting a URL</summary>
+              <p>
+                On your computer,{' '}
+                <a download href="/flow-signin.mjs">
+                  download the helper
+                </a>{' '}
+                once. With Node.js installed, run this command in the download
+                folder.
+              </p>
+              <code>node flow-signin.mjs {desktopOrigin}</code>
+              <p>
+                Approve access in the browser that opens. You’ll return to your
+                library automatically.
+              </p>
+            </details>
+          )}
+          {password && (
+            <form method="post" action="/api/login">
+              <input type="hidden" name="next" value={next} />
+              <label>
+                Password
+                <input
+                  name="password"
+                  type="password"
+                  autoComplete="current-password"
+                  required
+                  autoFocus={!chatgpt}
+                />
+              </label>
+              <button type="submit" className="flow-button">
+                Continue with password
+              </button>
+            </form>
+          )}
+          {!chatgpt && !password && (
+            <p className="welcome-note">{ERRORS.config}</p>
+          )}
+        </section>
+        <footer>
           <a href={sourceUrl} rel="noopener noreferrer">
-            Source code
+            <FiGithub size={16} /> Source code <FiArrowUpRight />
           </a>
         </footer>
       </div>
+      <div className="welcome-art" aria-hidden="true" />
     </main>
   )
 }
 
 export const getServerSideProps: GetServerSideProps<Props> = async ({
   query,
+  req,
   res,
 }) => {
   res.setHeader('Cache-Control', 'no-store')
   const env = process.env
   const secret = (env.ILLUS_SESSION_SECRET?.length ?? 0) >= 32
   let owner = !!env.ILLUS_ALLOWED_ACCOUNT_ID?.trim()
-  if (secret && !owner) {
+  const next = safeNext(query.next)
+  let desktopOrigin: string | null = null
+  if (secret) {
     try {
-      owner = !!(await (await getIllusServer()).ownerSub())
+      const server = await getIllusServer()
+      if (
+        server.sessions.verify(req.headers.cookie) &&
+        (server.access === 'open' || owner)
+      ) {
+        // Only resume reader pages. Never redirect a signed-in visitor back to login.
+        const destination = /^\/(?:[a-z]{2}-[A-Z]{2}\/)?_?(?:[?#].*)?$/.test(
+          next,
+        )
+          ? next
+          : '/'
+        return { redirect: { destination, permanent: false } }
+      }
+      owner = owner || !!(await server.ownerSub())
+      if (server.pasteSignin && env.ILLUS_PUBLIC_URL?.startsWith('https://'))
+        desktopOrigin = new URL(env.ILLUS_PUBLIC_URL).origin
     } catch {
       /* Show configuration help below. */
     }
@@ -115,7 +159,8 @@ export const getServerSideProps: GetServerSideProps<Props> = async ({
         secret &&
         owner &&
         (env.ILLUS_LOGIN_PASSWORD?.length ?? 0) >= MIN_PASSWORD_LENGTH,
-      next: safeNext(query.next),
+      desktopOrigin,
+      next,
       error: typeof query.error === 'string' ? query.error : null,
     },
   }
