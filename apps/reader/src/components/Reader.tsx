@@ -1,20 +1,12 @@
 import { useEventListener } from '@literal-ui/hooks'
 import clsx from 'clsx'
-import React, {
-  ComponentProps,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-} from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
+import { FiChevronLeft, FiChevronRight, FiCornerUpLeft } from 'react-icons/fi'
 import { MdChevronRight, MdWebAsset } from 'react-icons/md'
 import { RiBookLine } from 'react-icons/ri'
 import { PhotoSlider } from 'react-photo-view'
-import { useSetRecoilState } from 'recoil'
 import useTilg from 'tilg'
 import { useSnapshot } from 'valtio'
-
-import { navbarState } from '@flow/reader/state'
 
 import { db } from '../db'
 import { handleFiles } from '../file'
@@ -43,6 +35,13 @@ import * as pages from './pages'
 
 function handleKeyDown(tab?: BookTab) {
   return (e: KeyboardEvent) => {
+    if (
+      e.defaultPrevented ||
+      (e.target as Element)?.closest?.(
+        'button,a,input,textarea,select,summary,[role="button"],[role="tab"],[contenteditable],.illus-pane-slot',
+      )
+    )
+      return
     try {
       switch (e.code) {
         case 'ArrowLeft':
@@ -101,31 +100,33 @@ function ReaderGroup({ index }: ReaderGroupProps) {
       onMouseDown={handleMouseDown}
       style={{ width: size }}
     >
-      <Tab.List
-        className="hidden sm:flex"
-        onDelete={() => reader.removeGroup(index)}
-      >
-        {(tabs as typeof group.tabs).map((tab, i) => {
-          const selected = i === selectedIndex
-          const focused = index === focusedIndex && selected
-          return (
-            <Tab
-              key={tab.id}
-              selected={selected}
-              focused={focused}
-              onClick={() => group.selectTab(i)}
-              onDelete={() => reader.removeTab(i, index)}
-              Icon={tab instanceof BookTab ? RiBookLine : MdWebAsset}
-              draggable
-              onDragStart={(e) => {
-                e.dataTransfer.setData('text/plain', `${index},${i}`)
-              }}
-            >
-              {tab.isBook ? tab.title : t(`${tab.title}.title`)}
-            </Tab>
-          )
-        })}
-      </Tab.List>
+      {(tabs.length > 1 || reader.groups.length > 1) && (
+        <Tab.List
+          className="reader-tabs flex"
+          onDelete={() => reader.removeGroup(index)}
+        >
+          {(tabs as typeof group.tabs).map((tab, i) => {
+            const selected = i === selectedIndex
+            const focused = index === focusedIndex && selected
+            return (
+              <Tab
+                key={tab.id}
+                selected={selected}
+                focused={focused}
+                onClick={() => group.selectTab(i)}
+                onDelete={() => reader.removeTab(i, index)}
+                Icon={tab instanceof BookTab ? RiBookLine : MdWebAsset}
+                draggable
+                onDragStart={(e) => {
+                  e.dataTransfer.setData('text/plain', `${index},${i}`)
+                }}
+              >
+                {tab.isBook ? tab.title : t(`${tab.title}.title`)}
+              </Tab>
+            )
+          })}
+        </Tab.List>
+      )}
 
       <DropZone
         className={clsx('flex-1', isTouchScreen || 'h-0')}
@@ -236,7 +237,6 @@ function BookPane({ tab, onMouseDown }: BookPaneProps) {
     }
   }, [])
 
-  const setNavbar = useSetRecoilState(navbarState)
   const mobile = useMobile()
 
   const applyCustomStyle = useCallback(() => {
@@ -266,7 +266,7 @@ function BookPane({ tab, onMouseDown }: BookPaneProps) {
   useEffect(() => {
     if (dark === undefined) return
     // set `!important` when in dark mode
-    rendition?.themes.override('color', dark ? '#bfc8ca' : '#3f484a', dark)
+    rendition?.themes.override('color', dark ? '#e4e1da' : '#302f2c', dark)
   }, [rendition, dark])
 
   const [src, setSrc] = useState<string>()
@@ -323,8 +323,6 @@ function BookPane({ tab, onMouseDown }: BookPaneProps) {
         tab.prev()
       } else if (w - x < side) {
         tab.next()
-      } else if (mobile) {
-        setNavbar((a) => !a)
       }
     }
   })
@@ -386,7 +384,7 @@ function BookPane({ tab, onMouseDown }: BookPaneProps) {
   useDisablePinchZooming(iframe)
 
   return (
-    <div className={clsx('flex h-full flex-col', mobile && 'py-[3vw]')}>
+    <div className="book-pane flex h-full flex-col">
       <PhotoSlider
         images={[{ src, key: 0 }]}
         visible={!!src}
@@ -422,81 +420,67 @@ interface ReaderPaneHeaderProps {
   tab: BookTab
 }
 const ReaderPaneHeader: React.FC<ReaderPaneHeaderProps> = ({ tab }) => {
-  const { location } = useSnapshot(tab)
-  const navPath = tab.getNavPath()
-
-  useEffect(() => {
-    navPath.forEach((i) => (i.expanded = true))
-  }, [navPath])
+  const { location, currentNavItem } = useSnapshot(tab)
+  const navPath = tab.getNavPath(currentNavItem as typeof tab.currentNavItem)
 
   return (
-    <Bar>
+    <div className="chapter-bar">
       <div className="scroll-h flex">
         {navPath.map((item, i) => (
-          <button
-            key={i}
-            className="hover:text-on-surface flex shrink-0 items-center"
-          >
+          <span key={i} className="flex shrink-0 items-center">
             {item.label}
-            {i !== navPath.length - 1 && <MdChevronRight size={20} />}
-          </button>
+            {i !== navPath.length - 1 && <MdChevronRight size={16} />}
+          </span>
         ))}
       </div>
       {location && (
-        <div className="shrink-0">
+        <span className="shrink-0">
           {location.start.displayed.page} / {location.start.displayed.total}
-        </div>
+        </span>
       )}
-    </Bar>
+    </div>
   )
 }
 
-interface FooterProps {
-  tab: BookTab
-}
-const ReaderPaneFooter: React.FC<FooterProps> = ({ tab }) => {
-  const { locationToReturn, location, book } = useSnapshot(tab)
-
+const ReaderPaneFooter: React.FC<{ tab: BookTab }> = ({ tab }) => {
+  const { locationToReturn, book } = useSnapshot(tab)
+  const percent = Math.round((book.percentage ?? 0) * 100)
   return (
-    <Bar>
+    <div className="page-turner">
       {locationToReturn ? (
         <>
           <button
-            className={clsx(locationToReturn || 'invisible')}
             onClick={() => {
               tab.hidePrevLocation()
               tab.display(locationToReturn.end.cfi, false)
             }}
           >
-            Return to {locationToReturn.end.cfi}
+            <FiCornerUpLeft /> Back to previous page
           </button>
-          <button
-            onClick={() => {
-              tab.hidePrevLocation()
-            }}
-          >
-            Stay
-          </button>
+          <button onClick={() => tab.hidePrevLocation()}>Stay</button>
         </>
       ) : (
         <>
-          <div>{location?.start.href}</div>
-          <div>{((book.percentage ?? 0) * 100).toFixed()}%</div>
+          <button
+            className="tool"
+            aria-label="Previous page"
+            title="Previous page"
+            onClick={() => tab.prev()}
+          >
+            <FiChevronLeft />
+          </button>
+          <progress max={100} value={percent} aria-label="Reading progress" />
+          <span>{percent}%</span>
+          <button
+            className="tool"
+            aria-label="Next page"
+            title="Next page"
+            onClick={() => tab.next()}
+          >
+            <FiChevronRight />
+          </button>
         </>
       )}
-    </Bar>
-  )
-}
-
-interface LineProps extends ComponentProps<'div'> {}
-const Bar: React.FC<LineProps> = ({ className, ...props }) => {
-  return (
-    <div
-      className={clsx(
-        'typescale-body-small text-outline flex h-6 items-center justify-between gap-2 px-[4vw] sm:px-2',
-        className,
-      )}
-      {...props}
-    ></div>
+    </div>
   )
 }

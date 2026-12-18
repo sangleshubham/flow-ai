@@ -33,7 +33,7 @@ declare global {
   }
 }
 
-const [name = 'graph', themeName = 'light'] = location.hash.slice(1).split(':')
+const [name = 'graph', themeName = 'light', chrome] = location.hash.slice(1).split(':')
 document.documentElement.classList.toggle('dark', themeName === 'dark')
 window.__events = []
 window.__csp = []
@@ -79,10 +79,12 @@ function App() {
       spec={fixture!.spec}
       frame={fixture!.frame}
       theme={theme}
+      chrome={chrome === 'compact' ? 'compact' : 'full'}
       flags={{ htmlFallback: fixture!.htmlFallback ?? false }}
       onEvidenceHover={(e) => window.__events.push({ type: 'hover', e })}
       onEvidenceClick={(e) => window.__events.push({ type: 'click', e })}
       actions={{
+        onExpand: () => window.__actions.push('expand'),
         onRegenerate: () => window.__actions.push('regenerate'),
         onKindOverride: (k) => window.__actions.push(`kind:${k}`),
         onVote: (v) => {

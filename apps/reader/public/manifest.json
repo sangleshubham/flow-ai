@@ -1,27 +1,27 @@
 {
   "$schema": "https://json.schemastore.org/web-manifest-combined.json",
-  "name": "Flow",
-  "short_name": "Flow",
-  "description": "Redefine EPUB reader",
+  "name": "Flow AI",
+  "short_name": "Flow AI",
+  "description": "An illustrated EPUB reader",
   "icons": [
     {
-      "src": "/icons/192.png",
+      "src": "/icons/192.png?v=flow-ai",
       "type": "image/png",
       "sizes": "192x192"
     },
     {
-      "src": "/icons/512.png",
+      "src": "/icons/512.png?v=flow-ai",
       "type": "image/png",
       "sizes": "512x512"
     },
     {
-      "src": "/icons/maskable-192.png",
+      "src": "/icons/maskable-192.png?v=flow-ai",
       "type": "image/png",
       "sizes": "192x192",
       "purpose": "maskable"
     },
     {
-      "src": "/icons/maskable-512.png",
+      "src": "/icons/maskable-512.png?v=flow-ai",
       "type": "image/png",
       "sizes": "512x512",
       "purpose": "maskable"

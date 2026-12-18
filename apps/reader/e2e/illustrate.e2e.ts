@@ -273,3 +273,46 @@ async function seedConceptModel() {
   )
   db.close()
 }
+
+test('section progress and navigation survive a narrow viewport', async ({
+  context,
+  page,
+}) => {
+  test.setTimeout(100_000)
+  await signIn(context)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/')
+  await page.locator('input[type=file]').setInputFiles(BOOK)
+  await page.locator('img[alt=Cover]').first().click()
+  await expect(
+    page.frameLocator('iframe').first().locator('body'),
+  ).toBeVisible()
+  await page.getByRole('button', { name: 'Open Illustrate' }).click()
+  const pane = page.locator('.illus-pane')
+  await expect(pane).toHaveAttribute('data-state', 'no-visual', {
+    timeout: 60_000,
+  })
+  await page.evaluate(() =>
+    (window as any).reader.focusedBookTab.rendition.display('ch01.xhtml#s1-1'),
+  )
+  await expect(pane).toHaveAttribute('data-state', 'ready', { timeout: 30_000 })
+  await pane.getByRole('button', { name: 'Whole book' }).click()
+  const current = pane.getByRole('button', { name: /Lists and Tables Cached/ })
+  await expect(current).toBeVisible()
+  await page.setViewportSize({ width: 375, height: 812 })
+  await expect
+    .poll(() => pane.evaluate((el) => el.clientWidth))
+    .toBeGreaterThan(360)
+  const search = pane.getByRole('searchbox')
+  await search.fill('lists and tables')
+  await expect(
+    pane.getByRole('region', { name: 'Run sections' }).getByRole('listitem'),
+  ).toHaveCount(1)
+  await current.click()
+  await expect(
+    pane.getByRole('button', { name: 'Illustration', exact: true }),
+  ).toHaveAttribute('aria-pressed', 'true')
+  await pane.getByRole('button', { name: 'Close Illustrate' }).click()
+  await expect(page.locator('.SideBar')).toBeHidden()
+  await expect(page.getByRole('button', { name: 'Next page' })).toBeVisible()
+})

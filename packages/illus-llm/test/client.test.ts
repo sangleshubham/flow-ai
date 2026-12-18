@@ -6,6 +6,7 @@ import type {
   GraphSource,
   LlmRequest,
   LlmResponse,
+  SchemaOutput,
   VisualPlan,
 } from '@illus/core'
 import { createMemoryRepos, make } from '@illus/core/testing'
@@ -64,7 +65,9 @@ describe('createLlmClient', () => {
       expect(res.model).toBe(resolveRoute(DEFAULT_MODELS, role).chain[0]!.model)
     }
     const plan = await llm.call('planner', ctx)
-    expectTypeOf(plan.data).toEqualTypeOf<VisualPlan>()
+    expectTypeOf(plan.data).toEqualTypeOf<
+      VisualPlan | SchemaOutput<'IllustratedPlan'>
+    >()
     const graph = await llm.call('extractor.graph', ctx)
     // extractor.graph returns GraphSource by default and may be asked for GraphIR (ADR 0049).
     expectTypeOf(graph.data).toEqualTypeOf<GraphSource | GraphIR>()

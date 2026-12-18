@@ -15,6 +15,7 @@ import {
 } from '@illus/core'
 import type {
   Block,
+  CrossRef,
   IllusRepos,
   LayoutGraphResult,
   ReaderLocation,
@@ -32,6 +33,8 @@ import {
   createBookRun,
   createPipeline,
   estimateBookRun,
+  fastIllustrations,
+  kindEnabled,
 } from '@illus/pipeline'
 import type {
   BookRun,
@@ -209,11 +212,23 @@ export async function loadPreferences() {
 }
 export async function savePreferences(next: Preferences) {
   const wholeBookWasOn = pane.preferences.flags.wholeBook
+  const wasFast = fastIllustrations(pane.preferences.flags)
   pane.preferences = {
     ...DEFAULT_PREFERENCES,
     ...next,
     dwellMs: parseDwellMs(next.dwellMs),
     flags: resolveFlags(next.flags),
+  }
+  // Changing modes changes cache keys and the cost of a run. Never silently start
+  // a full concept pass in a run confirmed with the fast estimate.
+  if (wasFast !== fastIllustrations(pane.preferences.flags)) {
+    if (run || pausedOffline) pauseBookRun()
+    cancelBookRunConfirm()
+    paneClosed()
+    bookRunReady = false
+    if (!wasFast) active?.concepts.pause()
+    if (active && pane.open) paneOpened()
+    if (wholeBookWasOn && pane.preferences.flags.wholeBook) prepareLater()
   }
   // ADR 0064: the book opened with the flag off, so its whole-book state was never prepared.
   if (!wholeBookWasOn && pane.preferences.flags.wholeBook) prepareLater()
@@ -330,7 +345,21 @@ export async function activate(tab: BookTabLike) {
     if (own !== generation) return
     pane.bookId = bookId
     lastBook = { book, bookId }
-    for await (const p of indexBookStructure(book, repos, { bookId })) {
+    // Process small spines in the same time slice. A separate idle callback per
+    // spine otherwise stalls initial illustration on busy pages and large books.
+    let deadline = performance.now() + 8
+    for await (const p of indexBookStructure(book, repos, {
+      bookId,
+      scheduler(resume) {
+        const timeRemaining = () => Math.max(0, deadline - performance.now())
+        if (timeRemaining()) resume({ timeRemaining })
+        else
+          setTimeout(() => {
+            deadline = performance.now() + 8
+            resume({ timeRemaining })
+          }, 0)
+      },
+    })) {
       if (own !== generation) return
       pane.progress =
         p.phase === 'done'
@@ -344,12 +373,28 @@ export async function activate(tab: BookTabLike) {
         }
     }
     pane.bookRun.preparing = { label: 'Loading the sections' }
-    const sections = await repos.sections.listByBook(bookId)
-    const blocks = (
-      await Promise.all(
-        sections.map((s) => repos.blocks.listBySection(s.sectionId)),
-      )
-    ).flat()
+    // Read each structural store once, even for books with thousands of blocks.
+    const [sections, rows, references] = await Promise.all([
+      repos.sections.listByBook(bookId),
+      repos.blocks.listByBook(bookId),
+      repos.crossRefs.listByBook(bookId),
+    ])
+    const sectionsById = new Map(sections.map((s) => [s.sectionId, s]))
+    const blocksById = new Map(rows.map((b) => [b.blockId, b]))
+    const bySection = sections.map((section) =>
+      section.blockIds
+        .map((id) => blocksById.get(id))
+        .filter(
+          (block): block is Block => block?.sectionId === section.sectionId,
+        ),
+    )
+    const blocks = bySection.flat()
+    const refsByBlock = new Map<string, CrossRef[]>()
+    for (const ref of references) {
+      const list = refsByBlock.get(ref.fromBlockId) ?? []
+      list.push(ref)
+      refsByBlock.set(ref.fromBlockId, list)
+    }
     if (own !== generation) return
     const bridge = createReaderBridge({
       bookId,
@@ -381,25 +426,67 @@ export async function activate(tab: BookTabLike) {
           pane.bookRun.indexed = { indexed: p.indexed, total: p.total }
       },
     })
+    // The bridge already holds these immutable structural rows. Reuse them for planning
+    // and extraction instead of rereading every section of the book per visual.
+    const blocksBySection = new Map(
+      sections.map((s, i) => [s.sectionId, bySection[i]!]),
+    )
+    let lexical: ReturnType<typeof buildLexicalIndex> | undefined
+    const review = whenCritic(
+      () => pane.preferences.flags.critic,
+      (record, ctx) =>
+        reviewHook({
+          llm,
+          theme: readFlowTheme(),
+          templates: templateRegistry,
+        })(record, ctx),
+    )
     const pipeline = createPipeline({
-      repos,
+      repos: {
+        ...repos,
+        sections: {
+          ...repos.sections,
+          get: async (id) => sectionsById.get(id) ?? repos.sections.get(id),
+          bulkGet: async (ids) =>
+            ids.every((id) => sectionsById.has(id))
+              ? ids.map((id) => sectionsById.get(id))
+              : repos.sections.bulkGet(ids),
+          listByBook: async (id) =>
+            id === bookId ? sections : repos.sections.listByBook(id),
+        },
+        blocks: {
+          ...repos.blocks,
+          get: async (id) => blocksById.get(id) ?? repos.blocks.get(id),
+          bulkGet: async (ids) =>
+            ids.every((id) => blocksById.has(id))
+              ? ids.map((id) => blocksById.get(id))
+              : repos.blocks.bulkGet(ids),
+          listBySection: async (id) =>
+            blocksBySection.get(id) ?? repos.blocks.listBySection(id),
+        },
+        crossRefs: {
+          ...repos.crossRefs,
+          listFromBlock: async (id) =>
+            blocksById.has(id)
+              ? refsByBlock.get(id) ?? []
+              : repos.crossRefs.listFromBlock(id),
+        },
+      },
       llm,
       prompts,
       models: DEFAULT_MODELS,
       concepts,
       flags: () => pane.preferences.flags,
-      lexical: buildLexicalIndex(blocks, sections),
+      lexical: {
+        search(query, options) {
+          lexical ??= buildLexicalIndex(blocks, sections)
+          return lexical.search(query, options)
+        },
+      },
       templates: templateRegistry,
-      // §16 L4 render checks, L5 critic and repair (W10), gated per visual by the `critic` flag.
-      review: whenCritic(
-        () => pane.preferences.flags.critic,
-        (record, ctx) =>
-          reviewHook({
-            llm,
-            theme: readFlowTheme(),
-            templates: templateRegistry,
-          })(record, ctx),
-      ),
+      get review() {
+        return pane.preferences.flags.critic ? review : undefined
+      },
       traceRunner: {
         runTrace: (input, opts) => getTraceRunner().runTrace(input, opts),
       },
@@ -684,10 +771,14 @@ export async function confirmBookRun() {
   if (own !== generation || active !== runtime || run) return
   if (pane.bookRun.status !== 'confirm') beforeConfirm = pane.bookRun.status
   pane.bookRun.cachedCount = cachedCountOf(cache)
+  const fast = fastIllustrations(pane.preferences.flags)
   pane.bookRun.estimate = estimateBookRun({
+    fast,
     uncachedSections: pane.bookRun.total - pane.bookRun.cachedCount,
     indexRequests:
-      book?.indexStatus === 'complete' ? 0 : pane.estimate?.requests ?? 0,
+      fast || book?.indexStatus === 'complete'
+        ? 0
+        : pane.estimate?.requests ?? 0,
   })
   pane.bookRun.status = 'confirm'
   pane.bookRun.message = ''
@@ -738,9 +829,11 @@ export async function startBookRun({ resume = false } = {}) {
   const startAt = isTarget(saved?.cursor)
     ? saved!.cursor
     : locationId ?? pane.section?.sectionId ?? undefined
+  const fast = fastIllustrations(pane.preferences.flags)
+  const starting = fast ? 'illustrating' : 'understanding'
   const thisRun: BookRun = createBookRun({
     pipeline: runtime.pipeline,
-    concepts: runtime.concepts,
+    ...(!fast && { concepts: runtime.concepts }),
     sections: runtime.sections,
     ...(startAt !== undefined && { startAt }),
     onProgress(p) {
@@ -771,7 +864,7 @@ export async function startBookRun({ resume = false } = {}) {
   // ADR 0064: waiting for the previous run is its own, bounded status.
   // Only a run of this same setup shares its concept pass; another book's run is never waited for.
   const previous = settling?.runtime === runtime ? settling : null
-  pane.bookRun.status = previous ? 'stopping' : 'understanding'
+  pane.bookRun.status = previous ? 'stopping' : starting
   pane.bookRun.estimate = null
   pane.bookRun.resetAt = null
   pane.bookRun.indexed = null
@@ -782,7 +875,7 @@ export async function startBookRun({ resume = false } = {}) {
   savedSignature = ''
   saveProgress()
   // The confirm card included the indexing estimate, so starting the run approves the indexing.
-  if (!pane.indexingApproved) {
+  if (!fast && !pane.indexingApproved) {
     pane.indexingApproved = true
     void (await getRepos()).settings.set(
       `indexingApproved:${runtime.bookId}`,
@@ -801,7 +894,7 @@ export async function startBookRun({ resume = false } = {}) {
     ])
     clearTimeout(timer)
     if (!current()) return
-    pane.bookRun.status = 'understanding'
+    pane.bookRun.status = starting
   }
   const started = thisRun.start()
   const entry = { run: thisRun, settled: started.catch(() => {}), runtime }
@@ -966,7 +1059,10 @@ async function onLocation(loc: ReaderLocation, own: number) {
   active.concepts.setOpenSection(pane.section.sectionId)
   const cachedPlan = await showCached()
   if (own !== generation || pane.section?.sectionId !== loc.sectionId) return
-  if (!navigator.onLine || !pane.indexingApproved) {
+  if (
+    !navigator.onLine ||
+    (!pane.indexingApproved && !fastIllustrations(pane.preferences.flags))
+  ) {
     pane.status = !navigator.onLine
       ? 'offline'
       : pane.records.length
@@ -978,6 +1074,15 @@ async function onLocation(loc: ReaderLocation, own: number) {
   // `paneOpened` sets the section up again.
   if (!pane.open) {
     pane.status = 'idle'
+    return
+  }
+  // showCached has already verified every key and restored the records and text.
+  // Starting another job would repeat the reads, flash planning and refresh usage.
+  if (cachedPlan) {
+    pane.status = pane.records.length ? 'ready' : 'no-visual'
+    pane.announcement = pane.records.length
+      ? 'Saved illustration ready.'
+      : pane.reason
     return
   }
   const wait = dwellDelay({
@@ -1025,11 +1130,38 @@ export function requestVisual(opts: RequestOptions = {}) {
     return
   }
   const runtime = active
-  currentJob?.cancel()
+  const sectionId = pane.section.sectionId
+  // Join first. Releasing the last handle before joining would cancel and resubmit
+  // a duplicate request for this section.
+  const job = runtime.pipeline.requestSection(sectionId, opts)
   unbind?.()
-  const job = runtime.pipeline.requestSection(pane.section.sectionId, opts)
+  currentJob?.cancel()
   currentJob = job
-  unbind = bindJob(
+  // A foreground illustration changes the idle whole-book list too. Check just this
+  // target against current cache keys, never count a partial or preview as complete.
+  const summary = pane.bookRun
+  const offDone = job.on('done', ({ cancelled }) => {
+    const pending = () =>
+      active === runtime &&
+      pane.bookRun === summary &&
+      summary.status === 'idle' &&
+      summary.sections[sectionId] === 'pending'
+    if (cancelled || !pending()) return
+    void runtime.pipeline
+      .sectionCacheStatus([sectionId])
+      .then((cache) => {
+        const state = cache.get(sectionId)?.state
+        if (!pending() || (state !== 'cached' && state !== 'no-visual')) return
+        summary.sections[sectionId] = state
+        summary.finished++
+        summary.cachedCount++
+        if (state === 'no-visual') summary.noVisual++
+      })
+      .catch(() => {
+        /* Leave the target pending until the next successful cache check. */
+      })
+  })
+  const offJob = bindJob(
     pane,
     job,
     () => currentJob === job && active === runtime,
@@ -1037,6 +1169,10 @@ export function requestVisual(opts: RequestOptions = {}) {
       void refreshUsage()
     },
   )
+  unbind = () => {
+    offDone()
+    offJob()
+  }
 }
 export function illustrateSelection() {
   if (!active || !locationId || !pane.selection?.blockIds.length) return
@@ -1092,12 +1228,22 @@ export async function showCached(): Promise<boolean> {
     latest.set(r.planItemId, r)
   for (const r of cached.stale?.records ?? [])
     if (!latest.has(r.planItemId) && displayable(r)) latest.set(r.planItemId, r)
-  pane.records = [...latest.values()]
+  pane.records = cached.status.state === 'no-visual' ? [] : [...latest.values()]
   // With no current plan, only the stale plan's items that have a visual to show.
+  const plan = cached.status.plan?.plan
+  pane.overview = plan?.overview ?? ''
+  pane.reason = plan?.reason ?? ''
+  pane.message = ''
+  pane.stages = {}
   pane.items =
-    cached.status.plan?.plan.items ??
+    plan?.items
+      .filter((i) => kindEnabled(i.kind, pane.preferences.flags))
+      .sort((a, b) => a.priority - b.priority) ??
     cached.stale?.plan.plan.items.filter((i) => latest.has(i.planItemId)) ??
     []
+  if (cached.status.state === 'no-visual' && plan?.needsVisual)
+    pane.reason =
+      'The planned visuals need features that are turned off. Turn them on in Illustrate settings.'
   pane.selectedItem =
     pane.items[0]?.planItemId ?? pane.records[0]?.planItemId ?? ''
   return cached.status.state === 'cached' || cached.status.state === 'no-visual'
@@ -1203,7 +1349,17 @@ export async function reportError() {
 export async function goToSection(sectionId: string) {
   const runtime = active
   const section = runtime?.sections.find((s) => s.sectionId === sectionId)
-  if (section) await runtime?.bridge.scrollTo(section.cfiStart)
+  if (!runtime || !section) return
+  // The list already identifies the exact target. Load its illustration while
+  // epub.js paginates the chapter. The matching relocation is deduplicated.
+  const cfi = section.cfiStart
+  if (pane.open && !pane.pinned)
+    void onLocation({ bookId: runtime.bookId, cfi, sectionId }, generation)
+  try {
+    await runtime.bridge.scrollTo(cfi)
+  } catch {
+    if (active === runtime) runtime.bridge.refreshLocation()
+  }
 }
 export async function goPrevious() {
   const section = active?.sections.find(

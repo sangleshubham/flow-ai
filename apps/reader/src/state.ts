@@ -22,11 +22,6 @@ function localStorageEffect<T>(key: string, defaultValue: T): AtomEffect<T> {
   }
 }
 
-export const navbarState = atom<boolean>({
-  key: 'navbar',
-  default: false,
-})
-
 export interface Settings extends TypographyConfiguration {
   theme?: ThemeConfiguration
   enableTextSelectionMenu?: boolean

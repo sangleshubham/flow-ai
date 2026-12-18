@@ -23,19 +23,19 @@ export const GROUP_PALETTE: Record<
   Record<GraphColor, PaletteEntry>
 > = {
   light: {
-    blue: { fill: '#e5efff', nodeFill: '#f2f7ff', ink: '#17469e' },
-    green: { fill: '#e3f3e8', nodeFill: '#f1faf4', ink: '#166534' },
-    orange: { fill: '#fff0df', nodeFill: '#fff7ed', ink: '#9a3412' },
-    red: { fill: '#fee8e8', nodeFill: '#fff4f4', ink: '#991b1b' },
-    purple: { fill: '#f1e8ff', nodeFill: '#faf5ff', ink: '#6b21a8' },
-    gray: { fill: '#e9edf2', nodeFill: '#f5f7fa', ink: '#374151' },
+    blue: { fill: '#f0f6ff', nodeFill: '#dceaff', ink: '#275392' },
+    green: { fill: '#effaf5', nodeFill: '#cff2e3', ink: '#146453' },
+    orange: { fill: '#fffaeb', nodeFill: '#ffedb8', ink: '#815000' },
+    red: { fill: '#fff3ed', nodeFill: '#ffdccb', ink: '#9a3716' },
+    purple: { fill: '#f7f3ff', nodeFill: '#e9dfff', ink: '#624699' },
+    gray: { fill: '#f4f4f2', nodeFill: '#e6e6e1', ink: '#464742' },
   },
   dark: {
-    blue: { fill: '#172c49', nodeFill: '#142338', ink: '#9ec5ff' },
-    green: { fill: '#17372b', nodeFill: '#14291f', ink: '#93e5b2' },
-    orange: { fill: '#432a19', nodeFill: '#302219', ink: '#fdba74' },
-    red: { fill: '#442326', nodeFill: '#302023', ink: '#fca5a5' },
-    purple: { fill: '#322447', nodeFill: '#251e33', ink: '#d8b4fe' },
-    gray: { fill: '#2b323d', nodeFill: '#202731', ink: '#cbd5e1' },
+    blue: { fill: '#192634', nodeFill: '#223d5d', ink: '#b2d3ff' },
+    green: { fill: '#122c26', nodeFill: '#184338', ink: '#98eacb' },
+    orange: { fill: '#332919', nodeFill: '#4a3817', ink: '#ffda85' },
+    red: { fill: '#35231e', nodeFill: '#562d22', ink: '#ffbb99' },
+    purple: { fill: '#262235', nodeFill: '#3a3058', ink: '#dcc7ff' },
+    gray: { fill: '#272724', nodeFill: '#393937', ink: '#e0e1dc' },
   },
 }

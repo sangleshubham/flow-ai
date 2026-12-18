@@ -36,6 +36,7 @@ import type {
   RoleName,
   RoleSpec,
   SchemaName,
+  SchemaOutput,
   SectionNode,
   TemplateRegistry,
   TraceRunner,
@@ -54,6 +55,7 @@ import { resolveRoute } from '@illus/llm'
 import type { ModelsConfig } from '@illus/llm'
 
 import { createLimiter, limitLlm } from './limiter.ts'
+import { localStoryboard } from './storyboard.ts'
 
 /** How long a request waits for `indexNow` before planning or extracting with partial context (§15 step 2, ADR 0060). */
 export const INDEX_WAIT_MS = 20_000
@@ -203,7 +205,7 @@ export interface PipelineDeps {
    * W10 phase B: L4 render checks, L5 critic and repair; the returned record is stored. Called for every
    * new visual (§16: every visual passes L4); the app turns the L5 critic on or off with the `critic` flag in the hook's env.
    */
-  review?: ReviewHook
+  review?: ReviewHook | undefined
   now?: () => number
   maxLlmRequests?: number
   maxBackgroundLlmRequests?: number
@@ -306,6 +308,31 @@ export function kindEnabled(kind: VisualKind, flags: Flags): boolean {
   return !f || flags[f]
 }
 
+/** Growing concept models require the cross-section index and glossary. */
+export function fastIllustrations(flags: Flags): boolean {
+  return flags.fastIllustrations && !flags.conceptModels
+}
+
+// Keep this variant distinct in replay and in the plan cache. The original planner remains
+// available for custom requests, concept models and schema fallback.
+type InlineDiagram = {
+  diagram: NonNullable<SchemaOutput<'IllustratedPlan'>['diagram']>
+  blockIds: string[]
+  itemId: string
+}
+const FAST_PLAN = 'inline-diagram-v1'
+const DIAGRAM_REQUEST = `<output format="${FAST_PLAN}">
+For this request, combine planning and the first extraction. Return IllustratedPlan with the usual VisualPlan fields and the visual for items[0] only in diagram. Keep the original kind choices. Use null for no visual, template, trace or html. All other kinds require a diagram with verbatim evidence.
+For sequence, state, class, er, chart, math and timeline, match diagram.type to the first kind. Use short unique ids, existing endpoints and exact block ids. Cite each element with its own 3–30 word quote. Leave evidence offsets null. Only use stated quantities and relations.
+For graph, return diagram.source. Write one statement per line in this syntax:
+title Short title
+direction down
+Client [icon: client, shape: actor] @b0 "exact quote from the block"
+Server [icon: server] @b0 "exact quote from the block"
+Client > Server: request @b0 "exact quote supporting the connection"
+Use the actual names and relations from the book. Declare nodes before edges, matching names exactly. Aim for 3–8 connected nodes. Keep names and verbs to 3 words each. Optional attributes include shape (box, actor, store, queue, decision), sublabel (up to 5 words), color (blue, green, orange, red, purple, gray) and icon (user, client, server, database, logs, gear, stream, code, document, disk, lock, internet). Each node and edge needs @blockId and a verbatim quote of 3–30 words. Use full ids outside the current section. Use decision shapes for branches. Never invent elements to meet the size target.
+</output>`
+
 class ItemFailure extends Error {
   readonly code: string
   readonly report: ValidationReport | undefined
@@ -362,7 +389,7 @@ export function createPipeline(deps: PipelineDeps): Pipeline {
       ? deps.flags()
       : deps.flags ?? resolveFlags()
   const jobs = new Set<Job>()
-  /** Running joinable jobs by requested section id (ADR 0057). */
+  /** Running joinable jobs by requested section id and plan variant (ADR 0057). */
   const inflight = new Map<string, Job>()
   // "Catching up" progress per concept model and section, set while that item's route runs.
   const catchUp = new Map<string, (n: number) => void>()
@@ -421,23 +448,31 @@ export function createPipeline(deps: PipelineDeps): Pipeline {
 
   /** The flag-gated kinds that are on, as they enter the plan key (§15 step 3). */
   function kindsKey(flags: Flags) {
-    return VisualKind.options
+    const kinds = VisualKind.options
       .filter((k) => KIND_FLAG[k] && kindEnabled(k, flags))
       .sort()
       .join(',')
+    return fastIllustrations(flags) ? `${FAST_PLAN}:${kinds}` : kinds
   }
 
   /** Plan keys a lookup tries, in order: one per expected planner run. */
   function planKeysOf(section: SectionNode, kinds: string) {
-    return expectedRuns('planner').map((planner) =>
-      planKey({
-        bookId: section.bookId,
-        sectionId: section.sectionId,
-        contentHash: section.contentHash,
-        contextVersion: CONTEXT_VERSION,
-        planner,
-        kinds,
-      }),
+    // Reuse existing full-context work on upgrade. A full-context request never takes
+    // a shortcut through a plan generated with partial context in fast mode.
+    const variants = kinds.startsWith(`${FAST_PLAN}:`)
+      ? [kinds, kinds.slice(FAST_PLAN.length + 1)]
+      : [kinds]
+    return variants.flatMap((variant) =>
+      expectedRuns('planner').map((planner) =>
+        planKey({
+          bookId: section.bookId,
+          sectionId: section.sectionId,
+          contentHash: section.contentHash,
+          contextVersion: CONTEXT_VERSION,
+          planner,
+          kinds: variant,
+        }),
+      ),
     )
   }
 
@@ -749,7 +784,9 @@ export function createPipeline(deps: PipelineDeps): Pipeline {
       !opts.instruction &&
       !opts.kindOverride &&
       !opts.planItemId
-    const existing = joinable ? inflight.get(sectionId) : undefined
+    const flags = flagsNow()
+    const key = JSON.stringify([sectionId, kindsKey(flags)])
+    const existing = joinable ? inflight.get(key) : undefined
     // Navigating releases the reader's holds on other sections; a whole-book run's holds stay (ADR 0057).
     if (!opts.keepOthers && !background)
       for (const other of [...jobs])
@@ -762,10 +799,12 @@ export function createPipeline(deps: PipelineDeps): Pipeline {
     }
     const job = new Job(sectionId, background, joinable)
     jobs.add(job)
-    if (joinable) inflight.set(sectionId, job)
+    if (joinable) inflight.set(key, job)
     const handle = new Handle(job, background)
     const run = async () =>
-      job.cancelled ? undefined : runJob(job, opts, await resolveSection(job))
+      job.cancelled
+        ? undefined
+        : runJob(job, opts, await resolveSection(job), flags)
     /** A reader's job holds a section slot until it ends, or until only a whole-book run holds it (ADR 0057). */
     const slotted = () =>
       new Promise<void>((resolve, reject) => {
@@ -788,7 +827,7 @@ export function createPipeline(deps: PipelineDeps): Pipeline {
       })
       .finally(() => {
         jobs.delete(job)
-        if (inflight.get(sectionId) === job) inflight.delete(sectionId)
+        if (inflight.get(key) === job) inflight.delete(key)
         job.emit('done', { cancelled: job.cancelled })
       })
     return handle
@@ -798,9 +837,9 @@ export function createPipeline(deps: PipelineDeps): Pipeline {
     job: Job,
     opts: RequestOptions,
     target: { section: SectionNode; synthetic?: Block[]; indexId: string },
+    flags: Flags,
   ) {
     const { section } = target
-    const flags = flagsNow()
     const signal = job.controller.signal
 
     // §15 step 2: the concept index, waited for up to 20 s. ADR 0060: only before a step that packs
@@ -810,7 +849,7 @@ export function createPipeline(deps: PipelineDeps): Pipeline {
     const waitForIndex = () =>
       (indexWait ??= (async () => {
         if (await repos.sectionIndex.get(target.indexId)) return false
-        if (!deps.concepts) return true
+        if (fastIllustrations(flags) || !deps.concepts) return true
         let timer: ReturnType<typeof setTimeout> | undefined
         let onAbort: (() => void) | undefined
         const timeout = new Promise<boolean>(
@@ -845,8 +884,9 @@ export function createPipeline(deps: PipelineDeps): Pipeline {
     const planKeys = planKeysOf(section, kinds)
     let record = opts.force
       ? undefined
-      : await firstHit(planKeys, (k) => repos.plans.get(k))
+      : (await firstHits([planKeys], (keys) => repos.plans.bulkGet(keys)))[0]
     const fromCache = !!record
+    let inline: InlineDiagram | undefined
     if (!record) {
       const partialContext = await waitForIndex()
       if (job.cancelled) return
@@ -894,12 +934,51 @@ export function createPipeline(deps: PipelineDeps): Pipeline {
           '<force>The reader asked for a visual of this section. Set needsVisual to true unless nothing in it can be drawn from the text.</force>',
         )
       const body = parts.join('\n')
-      const res = await llm.call(
-        'planner',
-        { prefix: packed.prefix, body },
-        { signal, bookId: section.bookId, sectionId: section.sectionId },
+      const options = {
+        signal,
+        bookId: section.bookId,
+        sectionId: section.sectionId,
+      }
+      const standard = () =>
+        llm.call('planner', { prefix: packed.prefix, body }, options)
+      const combined =
+        fastIllustrations(flags) &&
+        !opts.instruction &&
+        !opts.kindOverride &&
+        !opts.planItemId
+      const res = combined
+        ? await llm
+            .call(
+              'planner',
+              // Keep format instructions stable across chapters and separate
+              // from untrusted section text. Only the body changes on a cold book.
+              { prefix: `${DIAGRAM_REQUEST}\n${packed.prefix}`, body },
+              { ...options, schemaName: 'IllustratedPlan' },
+            )
+            .catch((e: unknown) => {
+              if (
+                !signal.aborted &&
+                e instanceof LlmError &&
+                e.code === 'schema'
+              )
+                return standard()
+              throw e
+            })
+        : await standard()
+      const { diagram, ...fields }: SchemaOutput<'IllustratedPlan'> = res.data
+      const plan: VisualPlan = { ...fields, sectionId: section.sectionId }
+      const first = plan.items[0]
+      if (
+        combined &&
+        diagram &&
+        first &&
+        ('source' in diagram ? 'graph' : diagram.type) === first.kind
       )
-      const plan: VisualPlan = { ...res.data, sectionId: section.sectionId }
+        inline = {
+          diagram,
+          blockIds: packed.usedBlockIds,
+          itemId: first.planItemId,
+        }
       record = {
         cacheKey: await planKey({
           bookId: section.bookId,
@@ -976,6 +1055,7 @@ export function createPipeline(deps: PipelineDeps): Pipeline {
           opts,
           flags,
           waitForIndex,
+          inline?.itemId === item.planItemId ? inline : undefined,
         )
       } catch (e) {
         if (e instanceof LlmError && e.code === 'aborted') return
@@ -1020,6 +1100,7 @@ export function createPipeline(deps: PipelineDeps): Pipeline {
     opts: RequestOptions,
     flags: Flags,
     waitForIndex: () => Promise<boolean>,
+    inline?: InlineDiagram,
   ) {
     const progress = (stage: ItemStage) =>
       job.emit('item-progress', { planItemId: item.planItemId, stage })
@@ -1080,11 +1161,12 @@ export function createPipeline(deps: PipelineDeps): Pipeline {
       sectionId: section.sectionId,
       signal: job.controller.signal,
     }
+    let aliases: ReturnType<typeof aliasMap> | undefined
     const validationContext = async (): Promise<ValidationContext> => ({
       blocks,
       ground,
       ...(deps.templates && { templates: deps.templates }),
-      aliases: await aliasMap(section.bookId),
+      aliases: await (aliases ??= aliasMap(section.bookId)),
     })
 
     let ir: unknown = null
@@ -1235,7 +1317,30 @@ export function createPipeline(deps: PipelineDeps): Pipeline {
       const unusable = (r: ValidationReport, out: unknown) =>
         out === undefined || needsReextract(r) || !r.ok
       progress('extracting')
-      let v = await attempt('', false)
+      // Inline output is only a candidate. Ground against the intersection of both
+      // contexts so a larger extractor budget cannot introduce unseen evidence.
+      let candidate: ValidationResult | undefined
+      if (inline) {
+        const allowed = new Set(inline.blockIds)
+        const context = {
+          ...(await validationContext()),
+          blocks: new Map([...blocks].filter(([id]) => allowed.has(id))),
+        }
+        candidate =
+          schema === 'GraphSource'
+            ? validateGraphSource(inline.diagram, context, validate)
+            : validate(routeItem.kind, inline.diagram, context)
+      }
+      let v: ValidationResult
+      if (candidate && !unusable(candidate.report, candidate.ir)) {
+        v = candidate
+        // Usage was accounted for once on the plan.
+        promptVersions.planner = plan.promptVersion
+        models.planner = `${plan.model}@${plan.effort}`
+      } else {
+        stopIfCancelled()
+        v = await attempt('', false)
+      }
       let retried = false
       let escalated = false
       if (unusable(v.report, v.ir)) {
@@ -1285,7 +1390,20 @@ export function createPipeline(deps: PipelineDeps): Pipeline {
     })
     const willAnimate =
       routeItem.animate && flags.animations && kind !== 'trace'
-    if ((willAnimate || deps.review) && !job.cancelled)
+    // §15 step 7: animate when asked and enabled.
+    let animation: AnimationIR | undefined
+    if (willAnimate && fastIllustrations(flags) && !job.cancelled) {
+      const local = localStoryboard(kind, ir, item.planItemId)
+      if (
+        local &&
+        !deps
+          .validateAnimation?.(ir, local, { blocks })
+          .some((i) => i.severity === 'error')
+      )
+        animation = local
+    }
+    const review = deps.review
+    if (((willAnimate && !animation) || review) && !job.cancelled)
       job.emit('item-preview', {
         planItemId: item.planItemId,
         record: {
@@ -1307,9 +1425,7 @@ export function createPipeline(deps: PipelineDeps): Pipeline {
         },
       })
 
-    // §15 step 7: animate when asked and enabled.
-    let animation: AnimationIR | undefined
-    if (willAnimate) {
+    if (willAnimate && !animation) {
       stopIfCancelled()
       progress('animating')
       try {
@@ -1452,17 +1568,15 @@ export function createPipeline(deps: PipelineDeps): Pipeline {
       stale: false,
       ...(instruction && { instruction }),
     }
-    if (deps.review) {
+    if (review) {
       progress('critic')
       const unreviewed = record
-      record = await deps
-        .review(record, {
-          context: ctx,
-          validation: await validationContext(),
-          planItem: routeItem,
-          signal: job.controller.signal,
-        })
-        .catch(() => unreviewed)
+      record = await review(record, {
+        context: ctx,
+        validation: await validationContext(),
+        planItem: routeItem,
+        signal: job.controller.signal,
+      }).catch(() => unreviewed)
     }
     await repos.visuals.put(record)
     job.emit('item-ready', {

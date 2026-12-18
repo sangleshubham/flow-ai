@@ -225,6 +225,20 @@ describe('stale fallback (ADR 0065)', () => {
   })
 })
 describe('item previews (ADR 0054)', () => {
+  it('refreshes usage once per completed job even with several items', () => {
+    const fake = jobFake()
+    const refresh = vi.fn()
+    bindJob(createPaneState(), fake.job, () => true, refresh)
+    for (const id of ['a', 'b'])
+      fake.emit('item-ready', {
+        planItemId: id,
+        record: make.visualRecord({ planItemId: id }),
+        fromCache: false,
+      })
+    fake.emit('done', { cancelled: false })
+    expect(refresh).toHaveBeenCalledOnce()
+  })
+
   it('shows a preview while the item finishes, then the stored record replaces it', () => {
     const s = createPaneState()
     const fake = jobFake()
@@ -394,26 +408,28 @@ describe('generation stages', () => {
 })
 
 describe('dwell before generating (ADR 0048)', () => {
-  it('migrates a saved v1 default of 5 s to the new 2 s default (ADR 0057)', () => {
-    expect(migrateDwellMs({ dwellMs: 5000 })).toBe(2000)
+  it('removes the old defaults once, keeping custom waits', () => {
+    expect(migrateDwellMs({ dwellMs: 5000 })).toBe(0)
+    expect(migrateDwellMs({ dwellMs: 2000, prefsVersion: 2 })).toBe(0)
+    expect(migrateDwellMs({ dwellMs: 2000, prefsVersion: 3 })).toBe(2000)
     expect(migrateDwellMs({ dwellMs: 5000, prefsVersion: 2 })).toBe(5000)
     expect(migrateDwellMs({ dwellMs: 10000 })).toBe(10000)
     expect(migrateDwellMs({ dwellMs: 0 })).toBe(0)
-    expect(migrateDwellMs({ dwellMs: 'x', prefsVersion: 'y' })).toBe(2000)
-    expect(migrateDwellMs({})).toBe(2000)
+    expect(migrateDwellMs({ dwellMs: 'x', prefsVersion: 'y' })).toBe(0)
+    expect(migrateDwellMs({})).toBe(0)
   })
-  it('waits 2 s by default and only for sections with nothing cached', () => {
-    expect(DEFAULT_PREFERENCES.dwellMs).toBe(2000)
+  it('starts immediately by default and only delays uncached work', () => {
+    expect(DEFAULT_PREFERENCES.dwellMs).toBe(0)
     expect(dwellDelay({ cachedPlan: false, dwellMs: 2000 })).toBe(2000)
     expect(dwellDelay({ cachedPlan: false, dwellMs: 5000 })).toBe(5000)
     expect(dwellDelay({ cachedPlan: true, dwellMs: 5000 })).toBe(0)
     expect(dwellDelay({ cachedPlan: false, dwellMs: 0 })).toBe(0)
   })
   it('accepts only the offered delays from saved settings', () => {
-    expect(parseDwellMs(undefined)).toBe(2000)
-    expect(parseDwellMs('5000')).toBe(2000)
-    expect(parseDwellMs(-1)).toBe(2000)
-    expect(parseDwellMs(1234)).toBe(2000)
+    expect(parseDwellMs(undefined)).toBe(0)
+    expect(parseDwellMs('5000')).toBe(0)
+    expect(parseDwellMs(-1)).toBe(0)
+    expect(parseDwellMs(1234)).toBe(0)
     for (const ms of [0, 2000, 5000, 10000]) expect(parseDwellMs(ms)).toBe(ms)
   })
   it('restarts on every move and fires once for the section the reader stays on', () => {

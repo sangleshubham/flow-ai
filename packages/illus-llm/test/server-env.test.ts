@@ -129,6 +129,11 @@ describe('createIllusServer (env, §9 table)', () => {
     const local = await createIllusServer(env, { prompts })
     expect(local.auth).toBeDefined()
     expect(local.pasteSignin).toBe(false)
+    const localhost = await createIllusServer(
+      { ...env, ILLUS_PUBLIC_URL: 'http://localhost:7127' },
+      { prompts },
+    )
+    expect(localhost.pasteSignin).toBe(false)
     const remote = await createIllusServer(
       { ...env, ILLUS_PUBLIC_URL: 'https://reader.example.com' },
       { prompts },

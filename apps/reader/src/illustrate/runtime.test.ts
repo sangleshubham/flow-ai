@@ -192,8 +192,14 @@ beforeEach(async () => {
   const repos = await getRepos()
   await repos.settings.delete('illustratePreferences')
   const bookId = await makeBookId(new Uint8Array())
-  await repos.sections.put(make.sectionNode({ bookId }))
-  await repos.blocks.put(block)
+  // The file, section and block must share the same book prefix for bulk reads.
+  const sectionId = block.sectionId.replace(/^[^:]+/, bookId)
+  const blockId = `${sectionId}#b0`
+  await repos.sections.put(
+    make.sectionNode({ bookId, sectionId, blockIds: [blockId] }),
+  )
+  await repos.blocks.put({ ...block, sectionId, blockId })
+  event.evidence = make.evidence({ blockId })
 })
 afterEach(() => {
   deactivate()
@@ -485,7 +491,27 @@ describe('whole-book run (ADR 0057)', () => {
     await flush()
   })
 
+  it('starts immediately without approving or scheduling a whole-book concept pass', async () => {
+    await activate(tab())
+    pane.indexingApproved = false
+    await confirmBookRun()
+    expect(pane.bookRun.estimate).toBe(2)
+    const started = startBookRun()
+    expect(pane.bookRun.status).toBe('illustrating')
+    expect(bookRuns.created[0]!.deps.concepts).toBeUndefined()
+    expect(pane.indexingApproved).toBe(false)
+    expect(
+      await (await settings()).get(`indexingApproved:${bookId}`),
+    ).toBeUndefined()
+    bookRuns.created[0]!.settle('done')
+    await started
+  })
+
   it('starts from the section being read, saves it as running and approves indexing', async () => {
+    pane.preferences.flags = {
+      ...pane.preferences.flags,
+      fastIllustrations: false,
+    }
     pane.open = false
     await activate(tab())
     await publish(sectionId)
@@ -548,7 +574,7 @@ describe('whole-book run (ADR 0057)', () => {
     first!.settle('paused', { finished: 7 })
     await flush()
     expect(second.start).toHaveBeenCalledOnce()
-    expect(pane.bookRun.status).toBe('understanding')
+    expect(pane.bookRun.status).toBe('illustrating')
     expect(pane.bookRun.finished).toBe(0)
     expect(await saved()).toMatchObject({
       [FLOW_ID]: { v: 2, status: 'running' },
@@ -603,7 +629,7 @@ describe('whole-book run (ADR 0057)', () => {
     expect(bookRuns.created).toHaveLength(2)
     // ADR 0064: the closed book's run belongs to another setup, so it is never waited for.
     expect(bookRuns.created[1]!.start).toHaveBeenCalledOnce()
-    expect(pane.bookRun.status).toBe('understanding')
+    expect(pane.bookRun.status).toBe('illustrating')
   })
 
   it('stops while offline, stays saved as running, and restarts back online', async () => {
@@ -626,7 +652,7 @@ describe('whole-book run (ADR 0057)', () => {
     await flush()
     expect(bookRuns.created).toHaveLength(2)
     expect(bookRuns.created[1]!.start).toHaveBeenCalledOnce()
-    expect(pane.bookRun.status).toBe('understanding')
+    expect(pane.bookRun.status).toBe('illustrating')
   })
 
   it('does nothing for the whole book while the flag is off', async () => {
@@ -670,7 +696,7 @@ describe('whole-book run (ADR 0057)', () => {
     await activate(tab())
     await confirmBookRun()
     expect(pane.bookRun.status).toBe('confirm')
-    expect(pane.bookRun.estimate).toBe(5 + (pane.estimate?.requests ?? 0))
+    expect(pane.bookRun.estimate).toBe(2)
     cancelBookRunConfirm()
     expect(pane.bookRun.status).toBe('idle')
     expect(pane.bookRun.estimate).toBeNull()
@@ -682,7 +708,7 @@ describe('whole-book run (ADR 0057)', () => {
     await activate(tab())
     await flush()
     expect(pane.bookRun.status).toBe('confirm')
-    expect(pane.bookRun.estimate).toBe(5 + (pane.estimate?.requests ?? 0))
+    expect(pane.bookRun.estimate).toBe(2)
     // Consumed: opening the book again shows no card.
     cancelBookRunConfirm()
     deactivate()
@@ -713,6 +739,7 @@ describe('whole-book run (ADR 0057)', () => {
   it('never starts a dwell with the pane closed, and sets the section up on reopening', async () => {
     const t = tab()
     await activate(t)
+    pane.preferences.dwellMs = 2000
     paneClosed()
     pane.open = false
     await publish(sectionId)
@@ -782,6 +809,28 @@ describe('resumable whole-book runs (ADR 0064)', () => {
     for (const id of IDS) await repos.sections.delete(id)
     vi.useRealTimers()
     await flush()
+  })
+
+  it('refreshes the idle book counts when the reader finishes a section', async () => {
+    await activate(tab())
+    await flush()
+    pane.section = (await (await getRepos()).sections.listByBook(bookId))[0]!
+    const pipeline = vi.mocked(createPipeline).mock.results.at(-1)!.value
+    const callbacks: Array<(e: { cancelled: boolean }) => void> = []
+    vi.spyOn(pipeline, 'requestSection').mockReturnValue({
+      on: (event: string, cb: (e: { cancelled: boolean }) => void) => {
+        if (event === 'done') callbacks.push(cb)
+        return () => {}
+      },
+      cancel: vi.fn(),
+    })
+    requestVisual()
+    cacheStates[first] = 'cached'
+    callbacks.forEach((cb) => cb({ cancelled: false }))
+    await flush()
+    expect(pane.bookRun.sections[first]).toBe('cached')
+    expect(pane.bookRun.finished).toBe(1)
+    expect(pane.bookRun.cachedCount).toBe(1)
   })
 
   it('after a reload the bar shows the real count, map and cursor from the cache and the saved record', async () => {
@@ -893,7 +942,7 @@ describe('resumable whole-book runs (ADR 0064)', () => {
     await flush()
     expect(bookRuns.created).toHaveLength(1)
     expect(bookRuns.created[0]!.deps.startAt).toBe('s4')
-    expect(pane.bookRun).toMatchObject({ status: 'understanding', finished: 1 })
+    expect(pane.bookRun).toMatchObject({ status: 'illustrating', finished: 1 })
   })
 
   it('shows the preparing step, then an error with a retry instead of preparing forever', async () => {
@@ -978,7 +1027,7 @@ describe('resumable whole-book runs (ADR 0064)', () => {
     expect(second.start).not.toHaveBeenCalled()
     await vi.advanceTimersByTimeAsync(STOP_WAIT_MS)
     expect(second.start).toHaveBeenCalledOnce()
-    expect(pane.bookRun.status).toBe('understanding')
+    expect(pane.bookRun.status).toBe('illustrating')
   })
 
   it('stop ends the run and forgets its record, but keeps every cached visual', async () => {
@@ -1104,7 +1153,7 @@ describe('resumable whole-book runs (ADR 0064)', () => {
     await flush()
     expect(bookRuns.created).toHaveLength(2)
     expect(bookRuns.created[1]!.start).toHaveBeenCalledOnce()
-    expect(pane.bookRun.status).toBe('understanding')
+    expect(pane.bookRun.status).toBe('illustrating')
   })
 
   it('pause during stopping keeps the run paused once the wait ends', async () => {
@@ -1147,7 +1196,10 @@ describe('book progress section navigation', () => {
       await getRepos()
     ).sections.listByBook(await makeBookId(new Uint8Array()))
     const section = sections[0]!
-    await goToSection(section.sectionId)
+    pane.open = true
+    const navigation = goToSection(section.sectionId)
+    expect(pane.section?.sectionId).toBe(section.sectionId)
+    await navigation
     expect(bridge.scrollTo).toHaveBeenLastCalledWith(section.cfiStart)
     bridge.scrollTo.mockClear()
     await goToSection('missing')
@@ -1203,6 +1255,7 @@ describe('stale fallback (ADR 0065)', () => {
     sectionId = (await (await getRepos()).sections.listByBook(bookId))[0]!
       .sectionId
     pane.open = true
+    pane.preferences.dwellMs = 2000
     pane.preferences.flags = { ...pane.preferences.flags, wholeBook: true }
   })
   afterEach(() => {
@@ -1318,6 +1371,23 @@ describe('prepareLater (ADR 0065 follow-ups to ADR 0064)', () => {
   afterEach(() => {
     cacheHold.promise = null
     pane.preferences.flags = { ...pane.preferences.flags, wholeBook: true }
+  })
+
+  it('recounts cached sections after changing illustration mode', async () => {
+    await setWholeBook(true)
+    await flush()
+    expect(statusSpy()).toHaveBeenCalledOnce()
+    await savePreferences({
+      ...pane.preferences,
+      flags: {
+        ...pane.preferences.flags,
+        conceptModels: false,
+        fastIllustrations: !pane.preferences.flags.fastIllustrations,
+      },
+    })
+    await flush()
+    expect(statusSpy()).toHaveBeenCalledTimes(2)
+    expect(pane.bookRun.status).toBe('idle')
   })
 
   it('toggling wholeBook while the cache check runs shares one preparation', async () => {

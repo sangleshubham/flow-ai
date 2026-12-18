@@ -115,6 +115,11 @@ test('sceneAnimations on: a graph is played by the scene player, steps follow th
   await expect(scene).toBeVisible()
   await expect(step).toHaveText('2/2')
 
+  // Reopening with Illustrate enabled must restore the index as well as the visual.
+  await pane.getByRole('button', { name: 'Whole book' }).click()
+  await expect(
+    pane.getByRole('button', { name: /Lists and Tables/ }),
+  ).toBeVisible()
   expect(errors).toEqual([])
 })
 

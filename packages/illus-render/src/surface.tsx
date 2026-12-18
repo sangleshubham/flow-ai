@@ -8,6 +8,7 @@ import type { KeyboardEvent, MouseEvent, PointerEvent, ReactNode } from 'react'
 
 import type { FrameState } from '@illus/core'
 
+import { ToolbarIcon } from './ToolbarIcon.tsx'
 import { elementFrame, frameClasses } from './elements.ts'
 import type { IrElement } from './elements.ts'
 import type { EvidenceEvent } from './types.ts'
@@ -85,7 +86,7 @@ export function Surface({ children, elements, frame, newIds, version, onEvidence
 
   // ---------------------------------------------------------------- fit to width
 
-  const computeFit = useCallback(() => {
+  const computeFit = useCallback((overview = false) => {
     const surface = surfaceRef.current
     const canvas = canvasRef.current
     if (!surface || !canvas) return
@@ -94,7 +95,12 @@ export function Surface({ children, elements, frame, newIds, version, onEvidence
     const avail = surface.clientWidth || w
     if (fill) {
       const availH = surface.clientHeight || h
-      const k = w > 0 && h > 0 ? clamp(Math.min(avail / w, availH / h), MIN_FILL_K, MAX_FILL_K) : 1
+      // Leave room for the corner controls only where the centred artwork can touch them.
+      // Initial fit keeps the readability floor. Explicit fit also works on a very wide graph.
+      const scale = w && h ? Math.min(avail / w, availH / h, MAX_FILL_K) : 1
+      const gutter = (avail - w * scale) / 2
+      const inset = gutter < 160 ? Math.min(52, availH / 4) : 0
+      const k = clamp(Math.min(scale, (availH - inset * 2) / Math.max(h, 1)), overview ? 0 : MIN_FILL_K, MAX_FILL_K)
       setFit({ k, h: availH })
       // Centred when it fits; otherwise start at the top-left corner and let the reader pan.
       setView({ x: Math.max(0, (avail - w * k) / 2), y: Math.max(0, (availH - h * k) / 2), k })
@@ -230,7 +236,7 @@ export function Surface({ children, elements, frame, newIds, version, onEvidence
 
   const zoomAt = (px: number, py: number, factor: number) => {
     setView((v) => {
-      const k = clamp(v.k * factor, MIN_K, MAX_K)
+      const k = clamp(v.k * factor, Math.min(v.k, MIN_K), MAX_K)
       const f = k / v.k
       return { k, x: px - (px - v.x) * f, y: py - (py - v.y) * f }
     })
@@ -307,7 +313,7 @@ export function Surface({ children, elements, frame, newIds, version, onEvidence
       onBlur={() => hover(null)}
       onClick={onClick}
       onKeyDown={onKeyDown}
-      onDoubleClick={computeFit}
+      onDoubleClick={() => computeFit(true)}
     >
       <div
         ref={canvasRef}
@@ -326,14 +332,15 @@ export function Surface({ children, elements, frame, newIds, version, onEvidence
       </div>
       {fill && (
         <div className="illus-zoom" role="group" aria-label="Zoom" onPointerDown={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
-          <button type="button" className="illus-btn illus-icon-btn" aria-label="Zoom out" onClick={() => zoomCentre(1 / 1.25)}>
-            −
+          <button type="button" className="illus-btn illus-icon-btn" aria-label="Zoom out" title="Zoom out" disabled={view.k <= MIN_K} onClick={() => zoomCentre(1 / 1.25)}>
+            <ToolbarIcon name="minus" />
           </button>
-          <button type="button" className="illus-btn illus-icon-btn illus-fit" aria-label="Fit to view" onClick={computeFit}>
-            Fit
+          <button type="button" className="illus-btn illus-icon-btn illus-fit" aria-label="Fit to view" title="Fit to view" onClick={() => computeFit(true)}>
+            <ToolbarIcon name="fit" />
+            {Math.round(view.k * 100)}%
           </button>
-          <button type="button" className="illus-btn illus-icon-btn" aria-label="Zoom in" onClick={() => zoomCentre(1.25)}>
-            +
+          <button type="button" className="illus-btn illus-icon-btn" aria-label="Zoom in" title="Zoom in" disabled={view.k >= MAX_K} onClick={() => zoomCentre(1.25)}>
+            <ToolbarIcon name="plus" />
           </button>
         </div>
       )}

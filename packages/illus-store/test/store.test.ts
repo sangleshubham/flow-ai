@@ -41,6 +41,22 @@ describe.each([
   ['dexie', () => createDexieRepos(freshDb().db)],
   ['memory fake', () => createMemoryRepos()],
 ])('repositories (%s)', (_name, create) => {
+  it('reads one book’s cross-references together without mixing books or reordering a block’s references', async () => {
+    const repos = create()
+    const [first] = (await seed(repos)).crossRefs
+    await repos.crossRefs.bulkAdd([
+      { ...first!, fromBlockId: first!.fromBlockId.replace(SMALL_BOOK_ID, OTHER_BOOK) },
+      first!,
+    ])
+    const blocks = await repos.blocks.listByBook(SMALL_BOOK_ID)
+    expect(blocks).toHaveLength((await buildSmallBook()).blocks.length)
+    expect(await repos.blocks.listByBook(OTHER_BOOK)).toEqual([])
+    const refs = await repos.crossRefs.listByBook(SMALL_BOOK_ID)
+    expect(refs.filter(r => r.fromBlockId === first!.fromBlockId)).toEqual(await repos.crossRefs.listFromBlock(first!.fromBlockId))
+    expect(refs.every(r => r.fromBlockId.startsWith(SMALL_BOOK_ID))).toBe(true)
+    expect(await repos.crossRefs.listByBook(OTHER_BOOK)).toHaveLength(1)
+  })
+
   it('stores and queries every store by its indexes', async () => {
     const repos = create()
     const book = await seed(repos)

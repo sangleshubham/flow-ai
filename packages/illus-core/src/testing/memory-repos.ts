@@ -76,6 +76,7 @@ export function createMemoryRepos(): IllusRepos {
     },
     blocks: {
       ...blocks,
+      listByBook: async (bookId) => blocks.all().filter((b) => inBook(bookId)(b.blockId)),
       listBySection: async (sectionId) =>
         blocks
           .all()
@@ -84,6 +85,7 @@ export function createMemoryRepos(): IllusRepos {
       deleteByBook: async (bookId) => blocks.deleteWhere((b) => inBook(bookId)(b.blockId)),
     },
     crossRefs: {
+      listByBook: async (bookId) => structuredClone(crossRefs.filter((r) => inBook(bookId)(r.fromBlockId))),
       bulkAdd: async (refs) =>
         refs.map((r) => {
           const id = ++crossRefSeq

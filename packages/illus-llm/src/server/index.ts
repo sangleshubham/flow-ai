@@ -44,8 +44,7 @@ export interface IllusServer {
   /** Present when `ILLUS_TOKEN_ENC_KEY` is set (required for the plan provider). */
   auth: ChatGptAuth | undefined
   /**
-   * The reader is not on `http://127.0.0.1`, so OpenAI cannot redirect back to it: sign-in ends with the user
-   * pasting the loopback address their browser landed on (ADR 0047).
+   * Remote reader requiring the desktop listener or manual callback (ADRs 0047, 0068).
    */
   pasteSignin: boolean
   access: 'open' | 'owner'
@@ -147,12 +146,17 @@ export async function createIllusServer(
   })
 
   let auth: ChatGptAuth | undefined
-  const pasteSignin = !isLoopbackUrl(publicUrl)
+  // Keep localhost cookies and IndexedDB on localhost. The OAuth listener still uses 127.0.0.1.
+  const callbackOrigin = publicUrl.replace(
+    /^http:\/\/localhost(?=[:/]|$)/,
+    'http://127.0.0.1',
+  )
+  const pasteSignin = !isLoopbackUrl(callbackOrigin)
   if (key) {
     auth = createChatGptAuth({
       store: createTokenStore({ db, dir: dataDir, key }),
       key,
-      publicUrl,
+      publicUrl: callbackOrigin,
       ...(pasteSignin && { redirectUri: PASTE_REDIRECT_URI }),
       access:
         access === 'open'

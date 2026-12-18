@@ -210,7 +210,7 @@ export function canvasMeasure(fontFamily: string): Measure {
   const ctx = canvasCtx
   return (text, px) => {
     if (!ctx) return text.length * px * 0.6
-    ctx.font = `${px}px ${fontFamily}`
+    ctx.font = `${px === LABEL_PX ? 600 : 400} ${px}px ${fontFamily}`
     return ctx.measureText(text).width
   }
 }

@@ -88,6 +88,8 @@ export function createGateway(d: GatewayDeps): Gateway {
   // Explicit user checks are single-flight and at most once per ten seconds per account.
   // The deployment uses one Node process (ADR 0055); pauses themselves remain durable.
   const rechecks = new Map<string, { until: number; inFlight: boolean }>()
+  // The schema depends only on these bounded enums and this gateway's template registry.
+  const schemas = new Map<string, ReturnType<typeof outputSchema>>()
 
   const fail = (
     code: LlmErrorCode,
@@ -188,10 +190,18 @@ export function createGateway(d: GatewayDeps): Gateway {
     } catch (e) {
       return finish(fail('upstream', (e as Error).message, { status: 400 }))
     }
-    const schema = outputSchema(req.schemaName, {
-      templateId: req.templateId,
-      templates: d.templates,
-    })
+    const key =
+      req.schemaName === 'TemplateIR'
+        ? `TemplateIR:${req.templateId}`
+        : req.schemaName
+    let schema = schemas.get(key)
+    if (!schema) {
+      schema = outputSchema(req.schemaName, {
+        templateId: req.templateId,
+        templates: d.templates,
+      })
+      schemas.set(key, schema)
+    }
     const parseOutput = (data: unknown) => {
       const parsed = schema.zod.safeParse(
         stripAddedNulls(data, schema.original),

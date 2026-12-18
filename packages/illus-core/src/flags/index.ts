@@ -1,6 +1,5 @@
 // Feature flags (§4) so workstreams can merge dark. A flag's default flips to `true` once its
 // workstream's "done when" criterion passes (orchestrator decision, recorded in docs/build-log.md).
-// `templates` and `animations` are on by default; the rest are still dark.
 import { z } from 'zod'
 
 export const FlagName = z.enum([
@@ -12,6 +11,7 @@ export const FlagName = z.enum([
   'critic',
   'htmlFallback',
   'wholeBook',
+  'fastIllustrations',
 ])
 export type FlagName = z.infer<typeof FlagName>
 
@@ -27,6 +27,7 @@ export const FLAG_OWNERS: Readonly<Record<FlagName, string>> = {
   critic: 'W10',
   htmlFallback: 'W4',
   wholeBook: 'W9',
+  fastIllustrations: 'W3',
 }
 
 export const DEFAULT_FLAGS: Flags = {
@@ -38,6 +39,7 @@ export const DEFAULT_FLAGS: Flags = {
   critic: false,
   htmlFallback: false,
   wholeBook: true,
+  fastIllustrations: true,
 }
 
 /** Partial overrides as stored in the `settings` store under key `flags`; unknown keys are ignored. */

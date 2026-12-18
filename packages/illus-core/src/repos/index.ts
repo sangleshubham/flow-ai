@@ -51,11 +51,15 @@ export interface SectionsRepo extends KeyedRepo<SectionNode>, PerBook {
 }
 
 export interface BlocksRepo extends KeyedRepo<Block>, PerBook {
+  /** One structural read. Use SectionNode.blockIds for reading order. */
+  listByBook(bookId: string): Promise<Block[]>
   /** Blocks of a section in block order. */
   listBySection(sectionId: string): Promise<Block[]>
 }
 
 export interface CrossRefsRepo extends PerBook {
+  /** All outgoing references, in insertion order within each block. */
+  listByBook(bookId: string): Promise<CrossRef[]>
   /** Adds refs and returns their auto-increment ids. */
   bulkAdd(refs: readonly CrossRef[]): Promise<number[]>
   listFromBlock(fromBlockId: string): Promise<CrossRef[]>

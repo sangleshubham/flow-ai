@@ -107,7 +107,12 @@ export async function seededTraceRepos(): Promise<IllusRepos> {
 
 /** Every flag off, so tests do not follow the app defaults; tests opt in per flag. */
 export const flagsOff = (on: Parameters<typeof resolveFlags>[0] = {}) =>
-  resolveFlags({ templates: false, animations: false, ...(on as object) })
+  resolveFlags({
+    templates: false,
+    animations: false,
+    fastIllustrations: false,
+    ...(on as object),
+  })
 
 export function pipelineWith(
   repos: IllusRepos,

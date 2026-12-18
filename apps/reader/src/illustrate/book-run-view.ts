@@ -54,7 +54,8 @@ export function bookRunEtaMs(b: BookRunState): number | null {
   )
     return null
   return (
-    (session.avgSectionMs * bookRunBreakdown(b).pending) / BOOK_RUN_SECTIONS
+    (session.avgSectionMs * bookRunBreakdown(b).pending) /
+    Math.max(BOOK_RUN_SECTIONS, b.inProgress.length)
   )
 }
 
@@ -175,7 +176,9 @@ export function bookRunText(b: BookRunState): string {
       return 'The book could not be prepared.'
     case 'idle':
       return b.total
-        ? `${b.cachedCount} of ${b.total} sections illustrated`
+        ? `${b.cachedCount} of ${b.total} sections ${
+            b.noVisual ? 'processed' : 'illustrated'
+          }`
         : 'Preparing the book…'
     case 'confirm':
       return `Illustrate the remaining ${Math.max(

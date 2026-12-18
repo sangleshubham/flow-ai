@@ -4,6 +4,7 @@ import mermaid from 'mermaid'
 
 import type { ThemeTokens } from '@illus/core'
 
+import { GROUP_COLOR_ORDER } from '../graph/palette.ts'
 import { sanitizeSvg } from '../sanitize.ts'
 import { resolveTokens } from '../theme.ts'
 
@@ -122,13 +123,23 @@ export function tagMermaid(root: Element, ir: MermaidIR): void {
   const edges = [...svg.querySelectorAll('path[data-et="edge"]')]
   const edgeLabel = (path: Element) => svg.querySelector(`g.label[data-id="${CSS.escape(path.getAttribute('data-id') ?? '')}"]`)?.closest('g.edgeLabel')
 
+  // Keep repeated participants in sync even though Mermaid emits their bottom labels in reverse.
+  const colors = new Map<string, string>()
+  const tagNode = (el: Element | null | undefined, id: string, focusable = true) => {
+    if (!el) return
+    tag(el, id, `node:${id}`, focusable)
+    const color = colors.get(id) ?? GROUP_COLOR_ORDER[colors.size % GROUP_COLOR_ORDER.length]!
+    colors.set(id, color)
+    el.setAttribute('data-color', color)
+  }
+
   switch (ir.type) {
     case 'sequence': {
       for (const p of ir.participants) {
         const a = alias[p.id]!
-        tag(svg.querySelector(`g[data-et="participant"][data-id="${a}"]`), p.id, `node:${p.id}`, true)
-        tag(svg.querySelector(`rect.actor-bottom[name="${a}"]`)?.parentElement, p.id, `node:${p.id}`, false)
-        tag(svg.querySelector(`line[data-et="life-line"][data-id="${a}"]`), p.id, `node:${p.id}`, false)
+        tagNode(svg.querySelector(`g[data-et="participant"][data-id="${a}"]`), p.id)
+        tagNode(svg.querySelector(`rect.actor-bottom[name="${a}"]`)?.parentElement, p.id, false)
+        tagNode(svg.querySelector(`line[data-et="life-line"][data-id="${a}"]`), p.id, false)
       }
       const lines = [...svg.querySelectorAll('line[data-et="message"]')]
       const texts = [...svg.querySelectorAll('text.messageText')]
@@ -139,7 +150,7 @@ export function tagMermaid(root: Element, ir: MermaidIR): void {
       break
     }
     case 'state': {
-      for (const s of ir.states) tag(nodeGroup(svg, 'state', alias[s.id]!), s.id, `node:${s.id}`, true)
+      for (const s of ir.states) tagNode(nodeGroup(svg, 'state', alias[s.id]!), s.id)
       ir.transitions.forEach((t, i) => {
         const path = svg.querySelector(`path[data-et="edge"][data-id="edge${i}"]`)
         tag(path, t.id, `edge:${t.id}`, true)
@@ -150,7 +161,7 @@ export function tagMermaid(root: Element, ir: MermaidIR): void {
     case 'class': {
       for (const c of ir.classes) {
         const g = nodeGroup(svg, 'classId', alias[c.id]!)
-        tag(g, c.id, `node:${c.id}`, true)
+        tagNode(g, c.id)
         if (!g) continue
         const fields = [...g.querySelectorAll(':scope > g.members-group > g.label')]
         const methods = [...g.querySelectorAll(':scope > g.methods-group > g.label')]
@@ -166,7 +177,7 @@ export function tagMermaid(root: Element, ir: MermaidIR): void {
     case 'er': {
       for (const e of ir.entities) {
         const g = nodeGroup(svg, 'entity', alias[e.id]!)
-        tag(g, e.id, `node:${e.id}`, true)
+        tagNode(g, e.id)
         if (!g) continue
         const names = [...g.querySelectorAll('g.label.attribute-name')]
         const types = [...g.querySelectorAll('g.label.attribute-type')]

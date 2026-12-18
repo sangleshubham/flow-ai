@@ -24,14 +24,24 @@ export function compareHref(
   sectionHref: string | undefined,
   navitemHref: string | undefined,
 ) {
-  if (sectionHref && navitemHref) {
-    const [target] = navitemHref.split('#')
+  const path = (value = '') =>
+    decodeLink(value.split('#')[0]!).replace(/^(?:\.\.?\/)+/, '')
+  const section = path(sectionHref)
+  const target = path(navitemHref)
+  return (
+    !!section &&
+    !!target &&
+    (section === target ||
+      section.endsWith('/' + target) ||
+      target.endsWith('/' + section))
+  )
+}
 
-    return (
-      sectionHref.endsWith(target!) ||
-      // fix for relative nav path `../Text/example.html`
-      target?.endsWith(sectionHref)
-    )
+function decodeLink(value: string) {
+  try {
+    return decodeURIComponent(value)
+  } catch {
+    return value
   }
 }
 
@@ -87,6 +97,7 @@ export class BookTab extends BaseTab {
   results?: IMatch[]
   activeResultID?: string
   rendered = false
+  renditionAttached = false
 
   get container() {
     return this?.rendition?.manager?.container as HTMLDivElement | undefined
@@ -229,9 +240,25 @@ export class BookTab extends BaseTab {
     return this.sections?.reduce((acc, s) => acc + s.length, 0) ?? 0
   }
 
-  toggle(id: string) {
-    const item = find(this.nav?.toc, id) as INavItem
-    if (item) item.expanded = !item.expanded
+  // Several headings may share a page. Keep the chosen one until the page changes.
+  private navTarget?: { item: INavItem; page?: string }
+
+  displayNavItem(item: INavItem) {
+    if (!item.href) return false
+    const [path, fragment] = item.href.split('#')
+    const section = path
+      ? this.sections?.find((s) => s.href === path) ??
+        this.sections?.find((s) => compareHref(s.href, item.href)) ??
+        this.epub?.section(path)
+      : this.section
+    if (!section) return false
+
+    const anchor =
+      fragment && section.document?.getElementById(decodeLink(fragment))
+    const { id, label, href, parent } = item
+    this.navTarget = { item: { id, label, href, parent } }
+    this.display(anchor ? section.cfiFromElement(anchor) : section.href, false)
+    return true
   }
 
   toggleResult(id: string) {
@@ -262,7 +289,7 @@ export class BookTab extends BaseTab {
   }
 
   get currentNavItem() {
-    return this.section?.navitem
+    return this.navTarget?.item ?? this.section?.navitem
   }
 
   get view() {
@@ -273,7 +300,7 @@ export class BookTab extends BaseTab {
     const path: INavItem[] = []
 
     if (this.nav) {
-      while (navItem) {
+      while (navItem && !path.includes(navItem)) {
         path.unshift(navItem)
         const parentId = navItem.parent
         if (!parentId) {
@@ -351,17 +378,16 @@ export class BookTab extends BaseTab {
         s.load(this.epub?.load.bind(this.epub)),
       )
 
-      Promise.all(promises).then(() => {
+      Promise.all([...promises, this.epub!.loaded.navigation]).then(() => {
         sections.forEach((s) => {
           s.length = s.document.body.textContent?.length ?? 0
           s.images = [...s.document.querySelectorAll('img')].map((el) => el.src)
-          this.epub!.loaded.navigation.then(() => {
-            s.navitem = this.mapSectionToNavItem(s.href)
-          })
+          s.navitem = this.mapSectionToNavItem(s.href)
         })
         this.sections = ref(sections)
       })
     })
+    this.renditionAttached = false
     this.rendition = ref(
       this.epub.renderTo(el, {
         width: '100%',
@@ -382,6 +408,10 @@ export class BookTab extends BaseTab {
     this.rendition.on('relocated', (loc: Location) => {
       console.log('relocated', loc)
       this.rendered = true
+      if (this.navTarget) {
+        this.navTarget.page ??= loc.start.cfi
+        if (this.navTarget.page !== loc.start.cfi) this.navTarget = undefined
+      }
       this.timeline.unshift({
         location: loc,
         timestamp: Date.now(),
@@ -408,8 +438,10 @@ export class BookTab extends BaseTab {
       }
     })
 
-    this.rendition.on('attached', (...args: any[]) => {
-      console.log('attached', args)
+    // currentLocation() needs an attached stage, even for an already indexed book.
+    const rendition = this.rendition
+    rendition.on('attached', () => {
+      if (this.rendition === rendition) this.renditionAttached = true
     })
     this.rendition.on('started', (...args: any[]) => {
       console.log('started', args)
@@ -572,9 +604,11 @@ export class Reader {
 
   resize() {
     this.groups.forEach(({ bookTabs }) => {
-      bookTabs.forEach(({ rendition }) => {
+      bookTabs.forEach(({ rendition, renditionAttached }) => {
         try {
-          rendition?.resize()
+          // Opening the sidebar or restoring Illustrate can resize the host
+          // before epub.js attaches its stage. Initial render measures it then.
+          if (renditionAttached) rendition?.resize()
         } catch (error) {
           console.error(error)
         }

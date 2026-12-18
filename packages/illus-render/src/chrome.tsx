@@ -4,6 +4,7 @@ import type { IR } from '@illus/core'
 import { useEffect, useRef } from 'react'
 import type { ReactNode } from 'react'
 
+import { ToolbarIcon } from './ToolbarIcon.tsx'
 import type { VisualActions } from './types.ts'
 
 export function kindLabel(ir: IR): string {
@@ -105,10 +106,11 @@ export function Toolbar({ ir, groundingScore, actions = {}, onExportSvg, onExpor
           type="button"
           className="illus-btn illus-icon-btn"
           aria-label={actions.expanded ? 'Close large view' : 'Open large view'}
+          title={actions.expanded ? 'Close large view' : 'Open large view'}
           aria-pressed={!!actions.expanded}
           onClick={actions.onExpand}
         >
-          {actions.expanded ? '✕' : '⤢'}
+          <ToolbarIcon name={actions.expanded ? 'close' : 'expand'} />
         </button>
       )}
       <details
@@ -123,17 +125,18 @@ export function Toolbar({ ir, groundingScore, actions = {}, onExportSvg, onExpor
             e.preventDefault()
             e.stopPropagation()
             menu.current.open = false
+            menu.current.querySelector('summary')?.focus()
           }
         }}
       >
-        <summary className="illus-btn illus-icon-btn" aria-label="More actions">
-          ⋯
+        <summary className="illus-btn illus-icon-btn" aria-label="More actions" title="More actions">
+          <ToolbarIcon name="more" />
         </summary>
         <div className="illus-menu-panel" role="menu">
           {actions.onVote && (
             <div className="illus-menu-row">
-              {item('👍 Helpful', () => actions.onVote!('up'), actions.vote === 'up')}
-              {item('👎 Not helpful', () => actions.onVote!('down'), actions.vote === 'down')}
+              {item('Helpful', () => actions.onVote!('up'), actions.vote === 'up')}
+              {item('Not helpful', () => actions.onVote!('down'), actions.vote === 'down')}
             </div>
           )}
           {actions.onShowEvidence && item('Show evidence', actions.onShowEvidence)}

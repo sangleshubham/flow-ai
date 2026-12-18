@@ -31,6 +31,17 @@ export function Tab({
   return (
     <div
       role="tab"
+      tabIndex={0}
+      aria-selected={selected}
+      onKeyDown={(e) => {
+        if (
+          e.target === e.currentTarget &&
+          (e.key === 'Enter' || e.key === ' ')
+        ) {
+          e.preventDefault()
+          e.currentTarget.click()
+        }
+      }}
       className={clsx(
         ' typescale-body-small relative flex cursor-pointer items-center gap-1 p-2 pr-1',
         selected ? `text-outline ${bg}` : `text-outline/60 hover:${bg}`,
@@ -70,7 +81,7 @@ const List: React.FC<ListProps> = ({ className, onDelete, ...props }) => {
         className,
       )}
     >
-      <ul className={clsx('scroll-h flex')} {...props} />
+      <ul role="tablist" className={clsx('scroll-h flex')} {...props} />
       <IconButton
         className="mx-2"
         title={t('action.close')}

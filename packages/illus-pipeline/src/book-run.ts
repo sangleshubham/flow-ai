@@ -1,14 +1,15 @@
-// The whole-book run (ADR 0057): the concept pass first, then every section in reading order through
-// the shared section jobs, `BOOK_RUN_SECTIONS` at a time, as background requests. ADR 0064: sections
+// The whole-book run (ADR 0057): an optional concept pass, then every section in reading order through
+// the shared section jobs as background requests. ADR 0064: sections
 // whose current-key plan and visuals are cached count as finished from the first report and are never
 // requested, and the progress carries a per-section map, a cursor to resume from and timing for an ETA.
 // Pure and DOM-free.
 import type { SectionNode } from '@illus/core'
 import type { ConceptPass } from '@illus/concepts'
 
+import { MAX_BACKGROUND_LLM_REQUESTS } from './pipeline.ts'
 import type { Pipeline, SectionJob } from './pipeline.ts'
 
-/** Sections in flight at once during a whole-book run. */
+/** Default sections in flight at once when doing the full concept pass. */
 export const BOOK_RUN_SECTIONS = 2
 /** Rough requests per uncached section: planner + ~2 items × (extractor + animator). Shown as "about". */
 export const REQUESTS_PER_SECTION = 5
@@ -88,7 +89,7 @@ export interface BookRunDeps {
   pipeline: Pick<Pipeline, 'requestSection'> &
     Partial<Pick<Pipeline, 'sectionCacheStatus'>>
   /** `pause`, when given, lets `pause()` stop the concept pass too. */
-  concepts: Pick<ConceptPass, 'start'> & Partial<Pick<ConceptPass, 'pause'>>
+  concepts?: Pick<ConceptPass, 'start'> & Partial<Pick<ConceptPass, 'pause'>>
   sections: readonly SectionNode[]
   /**
    * Where the run starts (ADR 0057 decision 3, ADR 0064): the run takes targets in reading order from
@@ -96,7 +97,7 @@ export interface BookRunDeps {
    * section being read. Default: the first section.
    */
   startAt?: string
-  /** Sections in flight (default `BOOK_RUN_SECTIONS`). */
+  /** Full passes use two sections. Independent sections can fill all background slots. */
   concurrency?: number
   onProgress?(p: BookRunProgress): void
   now?: () => number
@@ -111,13 +112,14 @@ export function bookRunTargets(
     .sort((a, b) => a.ordinal - b.ordinal)
 }
 
-/** About how many requests a run makes: `REQUESTS_PER_SECTION` per uncached section plus the indexing. */
+/** Allow two requests per uncached section in fast mode, five in full mode, plus any indexing. */
 export function estimateBookRun(o: {
   uncachedSections: number
   indexRequests: number
+  fast?: boolean
 }): number {
   return (
-    Math.max(0, o.uncachedSections) * REQUESTS_PER_SECTION +
+    Math.max(0, o.uncachedSections) * (o.fast ? 2 : REQUESTS_PER_SECTION) +
     Math.max(0, o.indexRequests)
   )
 }
@@ -141,7 +143,10 @@ export function createBookRun(deps: BookRunDeps): BookRun {
   const order = fromCurrent(targets, deps.sections, deps.startAt)
   const concurrency = Math.max(
     1,
-    Math.floor(deps.concurrency ?? BOOK_RUN_SECTIONS),
+    Math.floor(
+      deps.concurrency ??
+        (concepts ? BOOK_RUN_SECTIONS : MAX_BACKGROUND_LLM_REQUESTS),
+    ),
   )
   const now = deps.now ?? Date.now
   let state: BookRunProgress = fresh('paused')
@@ -348,36 +353,40 @@ export function createBookRun(deps: BookRunDeps): BookRun {
     halt = newHalt()
     failedInARow = 0
     sessionMs = 0
-    state = fresh('understanding')
+    state = fresh(concepts ? 'understanding' : 'illustrating')
     state.startedAt = now()
     // The first report already counts what is cached, so a resumed run never shows 0 (ADR 0064).
     await markCached()
     if (halt.paused) return finish('paused')
-    report()
-    try {
-      const pass = await concepts.start()
-      state.indexed = { indexed: pass.indexed, total: pass.total }
-      if (halt.paused) return finish('paused')
-      if (pass.error?.code === 'plan-limit')
-        return finish('paused-limit', { retryAfterMs: pass.error.retryAfterMs })
-      if (
-        pass.error &&
-        (STOP_CODES.has(pass.error.code) ||
-          pass.error.code === 'aborted' ||
-          (!pass.done && TRANSIENT_CODES.has(pass.error.code)))
-      )
-        return finish('paused', {
-          stoppedBy: { code: pass.error.code, message: pass.error.message },
-        })
-      // Schema errors leave partial context; an incomplete transient failure indicates an outage (ADR 0061).
-      // An incomplete pass without an error stopped because it was paused (including going offline).
-      if (!pass.done && !pass.error) return finish('paused')
-    } catch (e) {
-      finish('paused')
-      throw e
-    }
+    if (concepts) {
+      report()
+      try {
+        const pass = await concepts.start()
+        state.indexed = { indexed: pass.indexed, total: pass.total }
+        if (halt.paused) return finish('paused')
+        if (pass.error?.code === 'plan-limit')
+          return finish('paused-limit', {
+            retryAfterMs: pass.error.retryAfterMs,
+          })
+        if (
+          pass.error &&
+          (STOP_CODES.has(pass.error.code) ||
+            pass.error.code === 'aborted' ||
+            (!pass.done && TRANSIENT_CODES.has(pass.error.code)))
+        )
+          return finish('paused', {
+            stoppedBy: { code: pass.error.code, message: pass.error.message },
+          })
+        // Schema errors leave partial context; an incomplete transient failure indicates an outage (ADR 0061).
+        // An incomplete pass without an error stopped because it was paused (including going offline).
+        if (!pass.done && !pass.error) return finish('paused')
+      } catch (e) {
+        finish('paused')
+        throw e
+      }
 
-    state.status = 'illustrating'
+      state.status = 'illustrating'
+    }
     report()
     const queue = order.filter((t) => state.sections[t.sectionId] === 'pending')
     // Every worker settles before the run does, so a later `start()` never overlaps a leftover one.
@@ -415,7 +424,7 @@ export function createBookRun(deps: BookRunDeps): BookRun {
       )
         return
       halt.paused = true
-      if (state.status === 'understanding') concepts.pause?.()
+      if (state.status === 'understanding') concepts?.pause?.()
       stop()
     },
     get progress() {

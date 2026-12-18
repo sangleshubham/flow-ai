@@ -383,7 +383,9 @@ function StaticRecordView({ record }: { record: VisualRecord }) {
           className="illus-menu-note"
           title="Input and output tokens for this illustration"
         >
-          {record.usageTokens.toLocaleString()} tokens
+          {record.models.planner && !record.usageTokens
+            ? 'Tokens counted with the section plan'
+            : `${record.usageTokens.toLocaleString()} tokens`}
         </p>
       </>
     ),

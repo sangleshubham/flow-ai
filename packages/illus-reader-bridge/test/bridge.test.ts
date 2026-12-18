@@ -54,13 +54,13 @@ function setup() {
 }
 afterEach(() => vi.useRealTimers())
 describe('ReaderBridge lifecycle', () => {
-  it('debounces 400ms, suppresses section repeats, resolves merges and cleans all listeners', async () => {
+  it('debounces 40ms, suppresses section repeats, resolves merges and cleans all listeners', async () => {
     vi.useFakeTimers()
     const x = setup()
     const cb = vi.fn()
     x.bridge.onLocationChange(cb)
     await Promise.resolve()
-    await vi.advanceTimersByTimeAsync(399)
+    await vi.advanceTimersByTimeAsync(39)
     expect(cb).not.toHaveBeenCalled()
     await vi.advanceTimersByTimeAsync(1)
     expect(cb).toHaveBeenCalledWith(expect.objectContaining({ sectionId: 'a' }))

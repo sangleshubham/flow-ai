@@ -55,7 +55,7 @@ export const Row: React.FC<RowProps> = ({
     <div
       className={clsx(
         'list-row relative flex cursor-pointer items-center text-left',
-        active && 'bg-outline/20',
+        active && 'current-row',
         className,
       )}
       style={{
@@ -64,6 +64,25 @@ export const Row: React.FC<RowProps> = ({
         height: LIST_ITEM_SIZE,
       }}
       title={title}
+      role="button"
+      tabIndex={0}
+      onKeyDown={(e) => {
+        if (e.target !== e.currentTarget) return
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault()
+          e.currentTarget.click()
+        }
+        if (
+          childCount &&
+          ((e.key === 'ArrowRight' && !expanded) ||
+            (e.key === 'ArrowLeft' && expanded))
+        ) {
+          e.preventDefault()
+          toggle?.()
+        }
+      }}
+      aria-expanded={childCount ? expanded : undefined}
+      aria-current={active ? 'location' : undefined}
       onClick={onClick ?? toggle}
       {...props}
     >

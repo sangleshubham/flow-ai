@@ -53,3 +53,45 @@ describe('reader navigation targets (ADR 0053)', () => {
     expect(() => tab.display(target, false)).not.toThrow()
   })
 })
+
+describe('contents links', () => {
+  it('uses a decoded literal ID and the correct relative chapter, even with a similar filename', () => {
+    const { tab, events } = setup()
+    const anchor = {}
+    const getElementById = vi.fn().mockReturnValue(anchor)
+    const section = {
+      href: 'Text/one.xhtml',
+      document: { getElementById },
+      cfiFromElement: vi.fn().mockReturnValue(target),
+    } as unknown as ISection
+    tab.sections = [{ href: 'Text/stone.xhtml' } as ISection, section]
+    const entry = {
+      id: 'sub',
+      label: 'Details',
+      href: '../Text/one.xhtml#1%3A2.3',
+    }
+    expect(tab.displayNavItem(entry)).toBe(true)
+    expect(getElementById).toHaveBeenCalledWith('1:2.3')
+    expect(events).toEqual([
+      ['emit', 'illus:navigate', target],
+      ['display', target],
+    ])
+  })
+
+  it('falls back to the chapter for a missing anchor and ignores an unlinked group', () => {
+    const { tab, rendition } = setup()
+    tab.sections = [
+      {
+        href: 'one.xhtml',
+        document: { getElementById: () => null },
+      } as unknown as ISection,
+    ]
+    const entry = { id: 'group', label: 'Part', href: '' }
+    expect(tab.displayNavItem(entry)).toBe(false)
+    expect(rendition.display).not.toHaveBeenCalled()
+    expect(tab.displayNavItem({ ...entry, href: 'one.xhtml#missing' })).toBe(
+      true,
+    )
+    expect(rendition.display).toHaveBeenCalledWith('one.xhtml')
+  })
+})

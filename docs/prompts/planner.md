@@ -1,7 +1,7 @@
 ---
 role: planner
 version: 1.2.0
-schema: VisualPlan
+schema: [VisualPlan, IllustratedPlan]
 budgetTokens: 12000
 changelog:
   - 1.2.0: Diagram first (ADR 0048). `graph` is the default kind and comparisons are graph taxonomies, not tables; algorithms get a trace or an animated flowchart; usually one item, at most two; overview at most 40 words, caption at most 20; animate every flow.
@@ -11,7 +11,7 @@ changelog:
 
 # planner
 
-Decides whether the current section needs a visual and, if so, which ones (§8 stage 1). Runs once per section; its plan is cached. The extractors fill each plan item afterwards, so the planner only names the kind, the template and a short intent, plus a short overview of the section and a one-line caption per item. The pane is diagram first (ADR 0048): the overview and caption are folded away under the diagram, so they stay short.
+Decides whether the current section needs a visual and, if so, which ones (§8 stage 1). Runs once per section; its plan is cached. Full mode uses dedicated extractors. Fast mode adds the versioned diagram instructions to the shared prefix and requests the first diagram together with the plan (ADR 0067). The pane is diagram first (ADR 0048): the overview and caption are folded away under the diagram, so they stay short.
 
 ## System prompt
 

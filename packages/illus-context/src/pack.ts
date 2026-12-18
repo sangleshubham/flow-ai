@@ -267,11 +267,10 @@ export async function packContext(input: PackInput): Promise<PackedContext> {
 
   // 3. referenced: explicit, resolved cross-references to earlier material
   const ownIds = new Set(blocks.map((b) => b.blockId))
-  const refsByBlock = new Map<string, CrossRef[]>()
-  for (const b of blocks) {
-    const refs = await repo.crossRefs.listFromBlock(b.blockId)
-    refsByBlock.set(b.blockId, refs)
-  }
+  // Queue the local reads together. Promise.all retains block order even if the
+  // individual IndexedDB requests complete out of order.
+  const refs = await Promise.all(blocks.map(b => repo.crossRefs.listFromBlock(b.blockId)))
+  const refsByBlock = new Map<string, CrossRef[]>(blocks.map((b, i) => [b.blockId, refs[i]!]))
   const seenTargets = new Set<string>()
   const referenced: Slot['items'] = []
   for (const b of blocks) {

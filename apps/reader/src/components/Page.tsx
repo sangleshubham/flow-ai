@@ -11,7 +11,7 @@ export const Page: React.FC<PageProps> = ({
   ...props
 }) => {
   return (
-    <div className={clsx('p-4', className)} {...props}>
+    <div className={clsx('settings-page scroll h-full', className)} {...props}>
       <h1
         className={clsx(
           'typescale-title-large text-on-surface-variant mb-4',

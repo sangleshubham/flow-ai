@@ -114,7 +114,14 @@ describe('Sign in with ChatGPT', () => {
     const raw = String(
       db.prepare('SELECT sealed FROM chatgpt_tokens').get()!.sealed,
     )
-    expect(raw).not.toMatch(/at_|rt_|user-abc/)
+    // Short prefixes such as "at_" can occur by chance in base64url ciphertext.
+    const saved = await store.loadTokens('user-abc')
+    expect(saved?.accessToken).toMatch(/^at_/)
+    expect(saved?.refreshToken).toMatch(/^rt_/)
+    expect(raw).not.toContain(saved!.accessToken)
+    expect(raw).not.toContain(saved!.refreshToken!)
+    expect(raw).not.toContain(saved!.sub)
+    expect(raw).not.toContain(saved!.idToken!)
     expect((await stat(join(dir, 'reader.db'))).mode & 0o777).toBe(0o600)
     expect((await readdir(dir)).filter((f) => f.endsWith('.tmp'))).toEqual([])
     // Second sign-in reuses the issued client and sends id_token_hint, no agent_name_hint.
@@ -198,6 +205,22 @@ describe('Sign in with ChatGPT', () => {
     })
     await expect(signIn()).rejects.toBeInstanceOf(AccountRefusedError)
     expect((await store.loadRegistration()).ownerSub).toBeUndefined()
+  })
+
+  it('binds the desktop return to both a listener and a fresh browser attempt', async () => {
+    const { auth, oidc } = await setup({ redirectUri: PASTE_REDIRECT_URI })
+    const listener = 'a'.repeat(32)
+    const first = await auth.start({ listener })
+    const second = await auth.start({ listener })
+    const params = oidc.consent(first.url)
+    expect(params.get('state')?.startsWith(listener + '.')).toBe(true)
+    await expect(auth.callback(params, second.pending)).rejects.toThrow(
+      /state mismatch/,
+    )
+    expect(await auth.callback(params, first.pending)).toMatchObject({
+      sub: 'user-abc',
+    })
+    expect(oidc.state.tokenRequests[0]?.redirect_uri).toBe(PASTE_REDIRECT_URI)
   })
 
   it('a remote reader sends the paste redirect URI and completes with the pasted parameters', async () => {

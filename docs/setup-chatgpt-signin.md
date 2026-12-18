@@ -30,7 +30,7 @@ pnpm i
 pnpm dev
 ```
 
-Open **http://127.0.0.1:7127/login**, choose **Continue with ChatGPT**, and grant plan usage. Open mode redirects directly to the reader after consent, with no owner configuration or restart. Use the exact host you configured; cookies differ between `localhost` and `127.0.0.1`.
+Open **http://127.0.0.1:7127/login**, choose **Continue with ChatGPT**, and grant plan usage. Open mode redirects directly to the reader after consent, with no owner configuration or restart. You can also set `ILLUS_PUBLIC_URL=http://localhost:7127` and open that address. Use the same host consistently because the two hosts have separate cookies and local libraries.
 
 `/auth/chatgpt/status` shows `configured`, `signedIn`, `planUsage`, `sub`, `email` when available, and your usage. If `planUsage` is false, repeat consent and grant plan usage. The Illustrate settings show the signed-in account and request counts.
 
@@ -38,7 +38,21 @@ Open **http://127.0.0.1:7127/login**, choose **Continue with ChatGPT**, and gran
 
 Follow [deploy.md](deploy.md). Docker generates secrets once and stores them privately in `/data/secrets.json`. Set `ILLUS_PUBLIC_URL` to your reader's actual URL and `ILLUS_LLM_MODE=live`.
 
-For a remote URL, **Continue with ChatGPT** opens a form with a link to ChatGPT in another tab. That tab finishes at a `http://127.0.0.1:7199/auth/chatgpt/callback?…` address that cannot load; this is expected. Copy the whole address into the reader's form within ten minutes. State, nonce and PKCE still bind the pasted code to that browser's attempt. Do not share the callback URL.
+### Automatic return on desktop
+
+Open your HTTPS reader’s login page and expand **Sign in without pasting a URL**. Download `flow-signin.mjs` once from your trusted reader. On the **computer running your browser**, use Node.js 24 to run the command shown on the page from the download folder. For example, with your own reader address in place of the example domain, run
+
+```sh
+node flow-signin.mjs https://reader.example.org
+```
+
+From a local checkout you can run `node apps/reader/public/flow-signin.mjs https://reader.example.org` instead. The helper starts a temporary listener on `127.0.0.1:7199`, opens your default browser, and returns you to the same reader after approval. It exits after one return or ten minutes. The reader exchanges the code and stores the encrypted tokens. Only run the helper for a reader you trust with that access.
+
+Bookmark the reader itself. A valid browser session skips the login page for up to 30 days. Run the helper again if you need to reauthorize. No background process is required.
+
+### Manual return
+
+On a phone or without the helper, choose **Continue with ChatGPT** and use **Open ChatGPT sign-in**. After approval the tab stops at `http://127.0.0.1:7199/auth/chatgpt/callback?…`. Copy that entire address back to the original form within ten minutes. Keep the address private. Starting a second sign-in replaces the pending attempt.
 
 ## Restrict who can sign in
 
@@ -54,7 +68,7 @@ For a remote URL, **Continue with ChatGPT** opens a form with a link to ChatGPT 
 | `ILLUS_ALLOWED_EMAILS`     | Optional verified-email allowlist in open mode; trimmed, lower-cased comma list.                                                      |
 | `ILLUS_ALLOWED_ACCOUNT_ID` | Owner-mode restriction and optional password identity. Falls back to saved `ownerSub`.                                                |
 | `ILLUS_SOURCE_URL`         | Login page source link; default `https://github.com/sangleshubham/flow-ai`. Set it to the source of your deployed fork.               |
-| `ILLUS_PUBLIC_URL`         | Reader URL, default `http://127.0.0.1:3000`. HTTPS adds Secure cookies; non-loopback uses paste sign-in. Dev normally uses port 7127. |
+| `ILLUS_PUBLIC_URL`         | Reader URL, default `http://127.0.0.1:3000`. HTTPS adds Secure cookies and offers desktop or manual return. Dev uses port 7127. |
 | `ILLUS_DATA_DIR`           | Private server directory; required outside replay. Replay defaults to the OS temporary directory's `illus-replay`.                    |
 | `ILLUS_TOKEN_ENC_KEY`      | 32 bytes in base64 or hex, encrypting token records. Required for live plan usage; Docker generates it when absent.                   |
 | `ILLUS_SESSION_SECRET`     | At least 32 characters for cookie signatures. Changing it signs everyone out. Docker generates it when absent.                        |
@@ -97,7 +111,7 @@ Record mode writes model answers with verbatim book evidence. Record only open-l
 
 | Symptom                                           | Action                                                                                         |
 | ------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| Loopback page does not load during remote sign-in | Expected: paste the full address into the reader's existing form.                              |
+| Loopback page does not load during remote sign-in | Restart the desktop helper with port 7199 free or use manual return.                              |
 | State mismatch or expired attempt                 | Start again in one tab and finish within ten minutes.                                          |
 | Account not allowed                               | Check owner mode, allowlist spelling and whether the email is verified.                        |
 | `signin-required`                                 | Reconnect that ChatGPT account and grant plan usage.                                           |

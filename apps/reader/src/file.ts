@@ -18,12 +18,18 @@ export async function handleFiles(files: Iterable<File>) {
   for (const file of files) {
     console.log(file)
 
-    if (mapExtToMimes['.zip'].includes(file.type)) {
+    if (
+      mapExtToMimes['.zip'].includes(file.type) &&
+      !file.name.toLowerCase().endsWith('.epub')
+    ) {
       unpack(file)
       continue
     }
 
-    if (!mapExtToMimes['.epub'].includes(file.type)) {
+    if (
+      !mapExtToMimes['.epub'].includes(file.type) &&
+      !file.name.toLowerCase().endsWith('.epub')
+    ) {
       console.error(`Unsupported file type: ${file.type}`)
       continue
     }
