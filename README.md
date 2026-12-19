@@ -39,8 +39,9 @@
   work on the free plan, so trim the recording or lower its resolution if it is larger.
   Then delete the placeholder line below.
 -->
+https://github.com/user-attachments/assets/25779e0e-fbff-4a53-95aa-dff997e8384f
 
-https://github.com/user-attachments/assets/01364338-2bdf-459e-ab28-4fe92f797f08
+
 
 
 ## Relationship to Flow
