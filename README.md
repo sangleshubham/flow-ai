@@ -39,7 +39,9 @@
   work on the free plan, so trim the recording or lower its resolution if it is larger.
   Then delete the placeholder line below.
 -->
-https://github.com/user-attachments/assets/25779e0e-fbff-4a53-95aa-dff997e8384f
+https://github.com/user-attachments/assets/b892861e-1b85-4783-87c7-306d589f0f6f
+
+
 
 
 
