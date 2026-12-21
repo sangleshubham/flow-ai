@@ -2,7 +2,7 @@
   "source": "handwritten",
   "role": "trace-fixer",
   "promptVersion": "1.0.0",
-  "model": "gpt-6.1-sol",
+  "model": "gpt-6.2-sol",
   "effort": "medium",
   "schemaName": "Translation",
   "prefix": "<book_context><title>W7 synthetic algorithm examples</title></book_context>",

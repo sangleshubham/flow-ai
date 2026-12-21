@@ -1,0 +1,25 @@
+{
+  "key": "b6eecdb4779f99ec1432ec4bdda191cf07831636ffabbd90be7342d8b34109ee",
+  "source": "handwritten",
+  "role": "glossary",
+  "promptVersion": "1.0.0",
+  "model": "gpt-6.2-sol",
+  "effort": "medium",
+  "schemaName": "GlossaryOutput",
+  "data": {
+    "merges": [
+      {
+        "canonical": "replicated log",
+        "aliases": [
+          "log"
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "input": 195,
+    "output": 200,
+    "cachedInput": 0
+  },
+  "note": "synthetic.epub: glossary for . Written from packages/illus-pipeline/test/fixtures/synthetic-calls.ts."
+}

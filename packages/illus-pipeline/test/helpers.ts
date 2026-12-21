@@ -1,4 +1,4 @@
-import { LlmError, ROLES, resolveFlags, sectionContentHash } from '@illus/core'
+import { LlmError, resolveFlags, sectionContentHash } from '@illus/core'
 import type {
   IllusRepos,
   LlmCall,
@@ -14,7 +14,7 @@ import {
   createMemoryRepos,
   make,
 } from '@illus/core/testing'
-import { DEFAULT_MODELS } from '@illus/llm'
+import { DEFAULT_MODELS, resolveRoute } from '@illus/llm'
 
 import { createPipeline } from '../src/index.ts'
 import type {
@@ -44,8 +44,7 @@ export function fakeLlm(answer: Answer): LlmCall & { calls: Call[] } {
       if (opts.signal?.aborted) throw new LlmError('aborted', 'aborted')
       return {
         data: data as never,
-        model: opts.escalate ? 'gpt-6-astra' : 'gpt-6.1-sol',
-        effort: ROLES[role].effort,
+        ...resolveRoute(DEFAULT_MODELS, role, opts.escalate).chain[0]!,
         promptVersion: '1.0.0',
         usage: { input: 100, output: 10, cachedInput: 0 },
         latencyMs: 1,

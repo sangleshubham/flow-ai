@@ -56,7 +56,7 @@ async function setup(data: TemplateIR) {
     {
       ...request,
       source: 'handwritten',
-      model: 'gpt-6.1-sol',
+      model: 'gpt-6.2-sol',
       effort: 'medium',
       data,
     },

@@ -91,5 +91,5 @@ console.log(
   )}`,
 )
 console.log(
-  'If the critic model rejects images, set ILLUS_MODELS_JSON roleOverrides.critic to gpt-6-astra at low (spec §9).',
+  'If the critic model rejects images, set ILLUS_MODELS_JSON roleOverrides.critic to gpt-6.3-astra at low.',
 )

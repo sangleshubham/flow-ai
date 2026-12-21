@@ -5,7 +5,7 @@ import { RoleName } from '@illus/core'
 import { DEFAULT_MODELS, loadModelsConfig, resolveRoute } from '../src/index.ts'
 
 describe('loadModelsConfig', () => {
-  it('uses the §9 default when unset', () => {
+  it('uses the default routing when unset', () => {
     expect(loadModelsConfig(undefined)).toEqual(DEFAULT_MODELS)
     expect(loadModelsConfig('  ')).toEqual(DEFAULT_MODELS)
   })
@@ -73,50 +73,50 @@ describe('resolveRoute', () => {
     }
   })
 
-  it('runs the concept pass on gpt-6-luna at medium (ADR 0058)', () => {
+  it('runs the concept pass on gpt-6.2-sol at medium', () => {
     expect(resolveRoute(DEFAULT_MODELS, 'indexer')).toEqual({
       tier: 'fast',
-      chain: [{ model: 'gpt-6-luna', effort: 'medium' }],
+      chain: [{ model: 'gpt-6.2-sol', effort: 'medium' }],
     })
     expect(resolveRoute(DEFAULT_MODELS, 'glossary').chain).toEqual([
-      { model: 'gpt-6-luna', effort: 'medium' },
+      { model: 'gpt-6.2-sol', effort: 'medium' },
     ])
   })
 
-  it('escalates the indexer to gpt-6.1-sol at high', () => {
+  it('escalates the indexer to gpt-6.2-sol at high', () => {
     expect(resolveRoute(DEFAULT_MODELS, 'indexer', true)).toEqual({
       tier: 'standard',
-      chain: [{ model: 'gpt-6.1-sol', effort: 'high' }],
+      chain: [{ model: 'gpt-6.2-sol', effort: 'high' }],
     })
   })
 
-  it('runs every other role on gpt-6.1-sol with the role effort (ADR 0046)', () => {
+  it('runs every other role on gpt-6.2-sol with the role effort', () => {
     expect(resolveRoute(DEFAULT_MODELS, 'book-summary')).toEqual({
       tier: 'standard',
-      chain: [{ model: 'gpt-6.1-sol', effort: 'medium' }],
+      chain: [{ model: 'gpt-6.2-sol', effort: 'medium' }],
     })
     expect(resolveRoute(DEFAULT_MODELS, 'planner').chain).toEqual([
-      { model: 'gpt-6.1-sol', effort: 'medium' },
+      { model: 'gpt-6.2-sol', effort: 'medium' },
     ])
     expect(resolveRoute(DEFAULT_MODELS, 'extractor.chart').chain).toEqual([
-      { model: 'gpt-6.1-sol', effort: 'low' },
+      { model: 'gpt-6.2-sol', effort: 'low' },
     ])
     expect(resolveRoute(DEFAULT_MODELS, 'translator').chain).toEqual([
-      { model: 'gpt-6.1-sol', effort: 'high' },
+      { model: 'gpt-6.2-sol', effort: 'high' },
     ])
     for (const role of RoleName.options)
       if (role !== 'indexer' && role !== 'glossary')
         for (const run of resolveRoute(DEFAULT_MODELS, role).chain)
-          expect(run.model).toBe('gpt-6.1-sol')
+          expect(run.model).toBe('gpt-6.2-sol')
   })
 
-  it('escalates to deep: gpt-6.1-sol at high', () => {
+  it('escalates to deep: gpt-6.3-astra at high', () => {
     expect(resolveRoute(DEFAULT_MODELS, 'planner', true)).toEqual({
       tier: 'deep',
-      chain: [{ model: 'gpt-6.1-sol', effort: 'high' }],
+      chain: [{ model: 'gpt-6.3-astra', effort: 'high' }],
     })
     expect(resolveRoute(DEFAULT_MODELS, 'translator', true).chain[0]).toEqual({
-      model: 'gpt-6.1-sol',
+      model: 'gpt-6.3-astra',
       effort: 'high',
     })
     expect(() => resolveRoute(DEFAULT_MODELS, 'critic', true)).toThrow(

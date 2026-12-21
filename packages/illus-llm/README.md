@@ -76,7 +76,7 @@ const fixtures = await memoryFixtures([
     source: 'handwritten',
     role: 'planner',
     promptVersion: '1.0.0',
-    model: 'gpt-6.1-sol',
+    model: 'gpt-6.2-sol',
     effort: 'medium',
     schemaName: 'VisualPlan',
     prefix,

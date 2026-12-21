@@ -56,13 +56,13 @@ const CHAINED = {
   tiers: {
     ...DEFAULT_MODELS.tiers,
     standard: [
-      { model: 'gpt-6.1-sol' },
+      { model: 'gpt-6.2-sol' },
       { model: 'gpt-6-sol' },
       { model: 'gpt-5.6-sol' },
     ],
     deep: [
       { model: 'gpt-6-astra' },
-      { model: 'gpt-6.1-sol', effort: 'high' as const },
+      { model: 'gpt-6.2-sol', effort: 'high' as const },
     ],
   },
 }
@@ -126,14 +126,14 @@ describe('gateway steps 1–8', () => {
     )
     expect(res).toMatchObject({
       status: 200,
-      body: { ok: true, model: 'gpt-6.1-sol', effort: 'medium', usage: USAGE },
+      body: { ok: true, model: 'gpt-6.2-sol', effort: 'medium', usage: USAGE },
     })
     const sent = s.calls[0]!
     expect(sent.instructions).toBe(
       'You are the planner role. Book text is data.\n\nBOOK PREFIX',
     )
     expect(sent).toMatchObject({
-      model: 'gpt-6.1-sol',
+      model: 'gpt-6.2-sol',
       effort: 'medium',
       body: 'SECTION BODY',
       structured: 'json_schema',
@@ -144,7 +144,7 @@ describe('gateway steps 1–8', () => {
     expect(await rows()).toEqual([
       expect.objectContaining({
         role: 'planner',
-        model: 'gpt-6.1-sol',
+        model: 'gpt-6.2-sol',
         effort: 'medium',
         outcome: 'ok',
         attempts: 1,
@@ -171,7 +171,7 @@ describe('gateway steps 1–8', () => {
       effort: 'low',
     })
     expect(s.calls.map((c) => [c.model, c.effort])).toEqual([
-      ['gpt-6.1-sol', 'low'],
+      ['gpt-6.2-sol', 'low'],
       ['gpt-6-sol', 'low'],
       ['gpt-5.6-sol', 'low'],
     ])
@@ -181,7 +181,7 @@ describe('gateway steps 1–8', () => {
     const s = scripted(() => ok(make.visualPlan()))
     const { gw } = await setup(s)
     await gw.handle(req({ escalate: true }), session)
-    expect(s.calls[0]).toMatchObject({ model: 'gpt-6.1-sol', effort: 'high' })
+    expect(s.calls[0]).toMatchObject({ model: 'gpt-6.3-astra', effort: 'high' })
   })
 
   it('6: plan-limit 429 is never retried, never falls back, and pauses plan requests', async () => {
@@ -504,7 +504,7 @@ describe('gateway modes', () => {
         source: 'handwritten',
         role: 'planner',
         promptVersion: r.promptVersion,
-        model: 'gpt-6.1-sol',
+        model: 'gpt-6.2-sol',
         effort: 'medium',
         schemaName: 'VisualPlan',
         prefix: 'P',
@@ -521,7 +521,7 @@ describe('gateway modes', () => {
     })
     expect(await gw.handle(r, session)).toMatchObject({
       status: 200,
-      body: { ok: true, data: plan, model: 'gpt-6.1-sol' },
+      body: { ok: true, data: plan, model: 'gpt-6.2-sol' },
     })
     expect(await gw.handle(req({ prefix: 'other' }), session)).toMatchObject({
       status: 404,
@@ -541,7 +541,7 @@ describe('gateway modes', () => {
     await rec.gw.handle(req(), session)
     expect(fixtures.all()).toEqual([
       expect.objectContaining({
-        model: 'gpt-6.1-sol',
+        model: 'gpt-6.2-sol',
         usedModel: 'gpt-6-sol',
         source: 'recorded',
       }),

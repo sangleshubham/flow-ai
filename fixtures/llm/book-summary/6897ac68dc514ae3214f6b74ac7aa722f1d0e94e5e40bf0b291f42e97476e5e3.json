@@ -1,0 +1,22 @@
+{
+  "key": "6897ac68dc514ae3214f6b74ac7aa722f1d0e94e5e40bf0b291f42e97476e5e3",
+  "source": "handwritten",
+  "role": "book-summary",
+  "promptVersion": "1.0.0",
+  "model": "gpt-6.2-sol",
+  "effort": "medium",
+  "schemaName": "BookSummary",
+  "data": {
+    "summary": "A synthetic test book. It introduces server states, the RequestVote and AppendEntries messages, a binary search with its loop invariant and a bound on its steps, and then explains replicated logs: heartbeats, elections, terms and snapshots.",
+    "conventions": [
+      "Listings, tables and figures are numbered by chapter, e.g. Listing 1.1.",
+      "Code listings are in Python."
+    ]
+  },
+  "usage": {
+    "input": 928,
+    "output": 200,
+    "cachedInput": 0
+  },
+  "note": "synthetic.epub: book-summary for . Written from packages/illus-pipeline/test/fixtures/synthetic-calls.ts."
+}

@@ -109,7 +109,7 @@ describe('createLlmClient', () => {
     expect(rows).toHaveLength(2)
     expect(rows.find((r) => r.role === 'planner')).toMatchObject({
       outcome: 'ok',
-      model: 'gpt-6.1-sol',
+      model: 'gpt-6.2-sol',
       effort: 'medium',
       bookId: '0123456789abcdef',
     })
@@ -207,7 +207,7 @@ describe('record → replay', () => {
     // Keyed on the primary model; the fallback that answered is kept inside the fixture.
     expect(f).toMatchObject({
       source: 'recorded',
-      model: 'gpt-6.1-sol',
+      model: 'gpt-6.2-sol',
       usedModel: 'gpt-6-sol',
       recordedAt: 7,
     })
@@ -215,7 +215,7 @@ describe('record → replay', () => {
       await fixtureKey({
         role: 'planner',
         promptVersion: '1.0.0',
-        model: 'gpt-6.1-sol',
+        model: 'gpt-6.2-sol',
         ...ctx,
       }),
     )
@@ -246,7 +246,7 @@ describe('critic image (record → replay)', () => {
         ok: true,
         data: report,
         usage: { input: 900, output: 80, cachedInput: 0 },
-        model: 'gpt-6.1-sol',
+        model: 'gpt-6.2-sol',
         effort: 'low',
         latencyMs: 5,
       }
