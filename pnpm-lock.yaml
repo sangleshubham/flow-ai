@@ -471,6 +471,8 @@ importers:
         specifier: ^3.11.0
         version: 3.11.3(webpack-cli@3.3.12)(webpack@4.47.0)
 
+  packages/flowai-signin: {}
+
   packages/illus-anim:
     dependencies:
       '@illus/core':

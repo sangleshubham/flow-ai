@@ -13,7 +13,7 @@ export const CHATGPT_RESOURCE = 'https://api.openai.com/v1'
 export const PLAN_SCOPE = 'chatgpt.tokens.use.direct'
 export const CHATGPT_SCOPES = `openid profile email offline_access resource.invoke ${PLAN_SCOPE}`
 export const DYNAMIC_CLIENT_ID = 'dynamic_agent_client'
-export const AGENT_NAME = 'AI Illustrated Reader'
+export const AGENT_NAME = 'flowai'
 export const CALLBACK_PATH = '/auth/chatgpt/callback'
 /**
  * Redirect URI for a reader that is not on `127.0.0.1` (ADR 0047). OpenAI only redirects to a loopback, so the
