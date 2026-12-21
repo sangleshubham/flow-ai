@@ -3,6 +3,13 @@
 export type Access = 'public' | 'api' | 'page'
 
 const LOCALE = '(?:/[a-z]{2}-[A-Z]{2})?'
+const READER_PAGE = /^\/(?:[a-z]{2}-[A-Z]{2}(?:\/|$))?(?:_\/?)?$/
+
+/** Guest mode is limited to the two static pages, including their locale variants. */
+export function isReaderPage(pathname: string) {
+  return READER_PAGE.test(pathname)
+}
+
 const PUBLIC = [
   new RegExp(`^${LOCALE}/login/?$`),
   new RegExp(`^${LOCALE}/auth/chatgpt/[^/]+/?$`), // W2 handlers check the session themselves where needed

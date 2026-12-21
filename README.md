@@ -194,7 +194,10 @@ ILLUS_DATA_DIR=./.illus-data
 pnpm dev
 ```
 
-Open **http://127.0.0.1:7127/login** (use `127.0.0.1`, not `localhost`, because cookies differ between the two), choose **Continue with ChatGPT** and grant plan usage. Then import an EPUB, open it and press **Alt+I** to open the Illustrate pane.
+Open **http://127.0.0.1:7127/login**. Keep using the same address because `127.0.0.1` and `localhost` have separate cookies and libraries.
+
+- Choose **Skip sign-in and read** to import an EPUB and read without illustrations. You can sign in later from the header and keep your library in this browser.
+- For illustrations, choose **Continue with ChatGPT** and grant plan usage. Open a book and press **Alt+I** to open the Illustrate pane.
 
 To skip the login screen during development, set `ILLUS_AUTH_GATE=off`. Production builds ignore this setting.
 

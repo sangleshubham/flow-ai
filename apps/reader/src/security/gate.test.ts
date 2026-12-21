@@ -2,7 +2,24 @@ import { createHmac } from 'node:crypto'
 
 import { describe, expect, it } from 'vitest'
 
-import { classify, verifySessionValue } from './gate'
+import { classify, isReaderPage, verifySessionValue } from './gate'
+
+describe('guest reader access', () => {
+  it.each(['/', '/_', '/de-DE', '/de-DE/', '/ja-JP/_'])(
+    'allows the library or reader at %s',
+    (path) => expect(isReaderPage(path)).toBe(true),
+  )
+  it.each([
+    '/api/llm',
+    '/de-DE/api/llm/usage',
+    '/_next/data/build/index.json',
+    '/settings',
+    '/_/private',
+    '//',
+  ])('does not grant guest access to %s', (path) =>
+    expect(isReaderPage(path)).toBe(false),
+  )
+})
 
 describe('classify', () => {
   it.each([

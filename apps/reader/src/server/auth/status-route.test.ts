@@ -125,6 +125,29 @@ describe('/auth/chatgpt/* on a remote reader (paste sign-in, ADR 0047)', () => {
     expect(out.cookies).toMatch(/^illus_chatgpt_pending=sealed;/)
   })
 
+  it('offers a download until npm is enabled and includes custom origins only when needed', async () => {
+    try {
+      vi.stubEnv('ILLUS_PUBLIC_URL', 'https://flowai.shubhamsangle.com')
+      vi.stubEnv('ILLUS_SIGNIN_NPX', undefined)
+      const local = await run('start', { server: server() })
+      expect(local.html).toContain(
+        'node flow-signin.mjs https://flowai.shubhamsangle.com',
+      )
+      expect(local.html).not.toContain('npx flowai-signin')
+      vi.stubEnv('ILLUS_SIGNIN_NPX', 'true')
+      const hosted = await run('start', { server: server() })
+      expect(hosted.html).toContain('>npx flowai-signin</pre>')
+      expect(hosted.html).toContain('action="/auth/chatgpt/paste"')
+      vi.stubEnv('ILLUS_PUBLIC_URL', 'https://reader.example:4443/')
+      const custom = await run('start', { server: server() })
+      expect(custom.html).toContain(
+        '>npx flowai-signin https://reader.example:4443</pre>',
+      )
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
+
   it('a desktop listener opens ChatGPT directly and preserves the browser cookie', async () => {
     const listener = 'b'.repeat(32)
     const remote = server()
@@ -196,6 +219,7 @@ describe('/auth/chatgpt/* on a remote reader (paste sign-in, ADR 0047)', () => {
     expect(out).toMatchObject({ status: 303, location: '/' })
     expect(out.cookies).toEqual([
       'illus_session=signed',
+      expect.stringMatching(/^flow_guest=;.*Max-Age=0/),
       expect.stringMatching(/^illus_chatgpt_pending=;.*Max-Age=0/),
     ])
   })

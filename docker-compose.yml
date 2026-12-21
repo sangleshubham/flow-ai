@@ -13,6 +13,7 @@ services:
     environment:
       # Spec §9
       ILLUS_CHATGPT_CLIENT_ID: ${ILLUS_CHATGPT_CLIENT_ID:-} # optional override (ADR 0007)
+      ILLUS_SIGNIN_NPX: ${ILLUS_SIGNIN_NPX:-false}
       ILLUS_PUBLIC_URL: ${ILLUS_PUBLIC_URL:-http://127.0.0.1:3000}
       # Optional (ADR 0047). Owner mode only: the first ChatGPT sign-in claims the reader. The entrypoint generates
       # both secrets once and keeps them in /data/secrets.json.

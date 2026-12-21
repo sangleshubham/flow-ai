@@ -1,5 +1,6 @@
 import clsx from 'clsx'
 import dynamic from 'next/dynamic'
+import { useRouter } from 'next/router'
 import { ComponentProps, useEffect, useState } from 'react'
 import { IconType } from 'react-icons'
 import {
@@ -9,6 +10,7 @@ import {
   FiClock,
   FiEdit3,
   FiImage,
+  FiLogIn,
   FiMoon,
   FiSearch,
   FiSettings,
@@ -25,6 +27,7 @@ import {
   useMobile,
   useTranslation,
 } from '../hooks'
+import { GuestContext, useGuestPreference } from '../hooks/useGuest'
 import { reader, useReaderSnapshot } from '../models'
 
 import { FlowLogo } from './FlowLogo'
@@ -51,6 +54,8 @@ const IllustratePane = dynamic(
 
 export const Layout: React.FC<React.PropsWithChildren> = ({ children }) => {
   const mobile = useMobile()
+  const { locale, defaultLocale } = useRouter()
+  const guest = useGuestPreference()
   const [toggleSlot, setToggleSlot] = useState<HTMLDivElement | null>(null)
   const { focusedTab, focusedBookTab } = useReaderSnapshot()
   const reading = !!focusedBookTab
@@ -136,16 +141,41 @@ export const Layout: React.FC<React.PropsWithChildren> = ({ children }) => {
               <FiX />
             </button>
           )}
-          <div ref={setToggleSlot} />
+          {guest && guest !== 'local' && (
+            <a
+              className="guest-signin"
+              aria-label={
+                guest === 'chatgpt' ? 'Sign in with ChatGPT' : 'Sign in'
+              }
+              href={
+                locale && locale !== defaultLocale
+                  ? `/${locale}/login`
+                  : '/login'
+              }
+              title={
+                guest === 'chatgpt'
+                  ? 'Sign in with ChatGPT to enable illustrations'
+                  : 'Sign in'
+              }
+            >
+              <FiLogIn aria-hidden="true" />
+              <span>
+                Sign in{guest === 'chatgpt' && <span> with ChatGPT</span>}
+              </span>
+            </a>
+          )}
+          {!guest && <div ref={setToggleSlot} />}
         </div>
       </header>
-      {mobile !== undefined && (
-        <SplitView>
-          <ActivityBar />
-          <SideBar />
-          <Reader>{children}</Reader>
-          <IllustratePane toggleSlot={toggleSlot} />
-        </SplitView>
+      {mobile !== undefined && guest !== undefined && (
+        <GuestContext.Provider value={guest}>
+          <SplitView>
+            <ActivityBar />
+            <SideBar />
+            <Reader>{children}</Reader>
+            {!guest && <IllustratePane toggleSlot={toggleSlot} />}
+          </SplitView>
+        </GuestContext.Provider>
       )}
     </div>
   )

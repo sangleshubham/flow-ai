@@ -9,8 +9,10 @@ import {
   SIGNIN_ROUTE,
   SESSION_COOKIE,
   classify,
+  isReaderPage,
   verifySessionValue,
 } from './security/gate'
+import { GUEST_COOKIE, guestMode } from './security/guest'
 import { createRateLimiter } from './security/rate-limit'
 
 const authLimit = createRateLimiter({ capacity: 10, perMs: 60_000 })
@@ -41,6 +43,8 @@ export async function middleware(req: NextRequest) {
     }
   }
   if (access === 'public' || GATE_OFF) return NextResponse.next()
+  if (isReaderPage(pathname) && guestMode(req.cookies.get(GUEST_COOKIE)))
+    return NextResponse.next()
 
   const cookie = req.cookies.get(SESSION_COOKIE)
   const ok = await verifySessionValue(cookie, {

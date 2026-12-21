@@ -1,14 +1,23 @@
 // Sign in with each visitor’s own ChatGPT account (ADR 0055).
 import type { GetServerSideProps } from 'next'
 import Head from 'next/head'
-import { FiArrowUpRight, FiArrowRight, FiGithub } from 'react-icons/fi'
+import { useRouter } from 'next/router'
+import { useState } from 'react'
+import {
+  FiArrowUpRight,
+  FiArrowRight,
+  FiBookOpen,
+  FiGithub,
+} from 'react-icons/fi'
 
 import { FlowLogo } from '../components/FlowLogo'
+import { GUEST_COOKIE, type GuestMode } from '../security/guest'
 import { MIN_PASSWORD_LENGTH, safeNext } from '../security/login'
+import { desktopSignIn } from '../server/auth/desktop'
 import { getIllusServer } from '../server/llm'
 
 interface Props {
-  desktopOrigin: string | null
+  desktop: ReturnType<typeof desktopSignIn>
   chatgpt: boolean
   password: boolean
   next: string
@@ -24,7 +33,7 @@ const ERRORS: Record<string, string> = {
 }
 
 export default function Login({
-  desktopOrigin,
+  desktop,
   chatgpt,
   password,
   next,
@@ -32,6 +41,28 @@ export default function Login({
   open,
   sourceUrl,
 }: Props) {
+  const { locale, defaultLocale } = useRouter()
+  const [copyLabel, setCopyLabel] = useState('Copy command')
+  function skipSignIn() {
+    const mode: GuestMode = chatgpt
+      ? 'chatgpt'
+      : password
+      ? 'password'
+      : 'local'
+    document.cookie = `${GUEST_COOKIE}=${mode}; Path=/; SameSite=Lax`
+    window.location.assign(
+      locale && locale !== defaultLocale ? `/${locale}` : '/',
+    )
+  }
+  async function copyCommand() {
+    if (!desktop) return
+    try {
+      await navigator.clipboard.writeText(desktop.command)
+      setCopyLabel('Copied')
+    } catch {
+      setCopyLabel('Select the command to copy it manually')
+    }
+  }
   return (
     <main className="welcome">
       <Head>
@@ -47,8 +78,10 @@ export default function Login({
             you <em>read.</em>
           </h1>
           <p className="welcome-intro">
-            Open an EPUB and explore the ideas on each page with interactive
-            diagrams and animations.
+            Read EPUBs without an account.{' '}
+            {chatgpt
+              ? 'Sign in with ChatGPT to enable illustrations and animations.'
+              : 'Your books stay in this browser.'}
           </p>
           {error && <p role="alert">{ERRORS[error] ?? 'Sign-in failed.'}</p>}
           {chatgpt && (
@@ -59,21 +92,37 @@ export default function Login({
               Continue with ChatGPT <FiArrowRight size={19} />
             </a>
           )}
+          <button
+            type="button"
+            className="flow-button welcome-skip"
+            onClick={skipSignIn}
+          >
+            Skip sign-in and read <FiBookOpen size={19} />
+          </button>
           {open && chatgpt && (
             <p className="welcome-note">Illustrations use your ChatGPT plan.</p>
           )}
-          {chatgpt && desktopOrigin && (
+          {chatgpt && desktop && (
             <details className="welcome-helper">
               <summary>Sign in without pasting a URL</summary>
-              <p>
-                On your computer,{' '}
-                <a download href="/flow-signin.mjs">
-                  download the helper
-                </a>{' '}
-                once. With Node.js installed, run this command in the download
-                folder.
-              </p>
-              <code>node flow-signin.mjs {desktopOrigin}</code>
+              {desktop.npx ? (
+                <p>
+                  Run this in a terminal on the computer with your browser.
+                  You’ll need Node.js 22 or newer.
+                </p>
+              ) : (
+                <p>
+                  <a download href="/flow-signin.mjs">
+                    Download the helper
+                  </a>{' '}
+                  and run this from your downloads folder with Node.js 22 or
+                  newer.
+                </p>
+              )}
+              <code>{desktop.command}</code>
+              <button type="button" onClick={copyCommand} aria-live="polite">
+                {copyLabel}
+              </button>
               <p>
                 Approve access in the browser that opens. You’ll return to your
                 library automatically.
@@ -99,7 +148,9 @@ export default function Login({
             </form>
           )}
           {!chatgpt && !password && (
-            <p className="welcome-note">{ERRORS.config}</p>
+            <p className="welcome-note">
+              Illustrations are unavailable until ChatGPT sign-in is configured.
+            </p>
           )}
         </section>
         <footer>
@@ -123,7 +174,7 @@ export const getServerSideProps: GetServerSideProps<Props> = async ({
   const secret = (env.ILLUS_SESSION_SECRET?.length ?? 0) >= 32
   let owner = !!env.ILLUS_ALLOWED_ACCOUNT_ID?.trim()
   const next = safeNext(query.next)
-  let desktopOrigin: string | null = null
+  let desktop: Props['desktop'] = null
   if (secret) {
     try {
       const server = await getIllusServer()
@@ -140,8 +191,7 @@ export const getServerSideProps: GetServerSideProps<Props> = async ({
         return { redirect: { destination, permanent: false } }
       }
       owner = owner || !!(await server.ownerSub())
-      if (server.pasteSignin && env.ILLUS_PUBLIC_URL?.startsWith('https://'))
-        desktopOrigin = new URL(env.ILLUS_PUBLIC_URL).origin
+      if (server.pasteSignin) desktop = desktopSignIn()
     } catch {
       /* Show configuration help below. */
     }
@@ -159,7 +209,7 @@ export const getServerSideProps: GetServerSideProps<Props> = async ({
         secret &&
         owner &&
         (env.ILLUS_LOGIN_PASSWORD?.length ?? 0) >= MIN_PASSWORD_LENGTH,
-      desktopOrigin,
+      desktop,
       next,
       error: typeof query.error === 'string' ? query.error : null,
     },
