@@ -6,13 +6,7 @@ import {
   withLayout,
 } from '@illus/concepts'
 import type { ConceptPass } from '@illus/concepts'
-import {
-  IR,
-  makeBookId,
-  resolveFlags,
-  validateAnimation,
-  VisualKind,
-} from '@illus/core'
+import { IR, makeBookId, resolveFlags, validateAnimation } from '@illus/core'
 import type {
   Block,
   CrossRef,
@@ -1430,11 +1424,6 @@ export async function uploadCache(file: File) {
   pane.announcement = `Imported illustrations for ${imported.bookId}. Reopen Illustrate to load the index.`
   if (pane.bookId === imported.bookId) await showCached()
 }
-export const enabledKinds = () =>
-  VisualKind.options
-    .filter((kind) => kind !== 'template' || pane.preferences.flags.templates)
-    .filter((kind) => kind !== 'trace' || pane.preferences.flags.tracer)
-    .filter((kind) => kind !== 'html' || pane.preferences.flags.htmlFallback)
 /** ADR 0065: never throws, so an old record whose IR no longer fits the schema cannot break the pane. */
 export function parsedVisual(
   record: VisualRecord,

@@ -38,6 +38,24 @@ describe('VisualView chrome', () => {
     expect(iframe.getAttribute('sandbox')).toBe('allow-scripts')
   })
 
+  it('matches timeline lane and event highlights to the animation targets', async () => {
+    const frame = make.frameState({ highlights: { 'node:leader': 'focus', 'item:a2': 'focus' } })
+    const { container } = render(<VisualView spec={{ ir: make.timelineIR() }} frame={frame} theme={theme} />)
+    await ready(container)
+    expect(container.querySelector('[data-target="node:leader"].illus-tone-focus')).not.toBeNull()
+    expect(container.querySelector('[data-target="item:a2"].illus-tone-focus')).not.toBeNull()
+    expect(container.querySelector('[data-target="item:a1"].illus-tone-focus')).toBeNull()
+  })
+
+  it.each(['compact', 'full'] as const)('allows the first redraw choice from a saved kind outside the %s menu', (chrome) => {
+    const onKindOverride = vi.fn()
+    render(<VisualView chrome={chrome} spec={{ ir: make.timelineIR() }} theme={theme} actions={{ kinds: ['graph', 'sequence'], onKindOverride }} />)
+    const select = screen.getByLabelText('Draw as another kind') as HTMLSelectElement
+    expect(select.value).toBe('')
+    fireEvent.change(select, { target: { value: 'graph' } })
+    expect(onKindOverride).toHaveBeenCalledWith('graph')
+  })
+
   it('shows the legend only for concept models', async () => {
     const { container, rerender } = render(<VisualView spec={{ ir: make.timelineIR() }} theme={theme} />)
     expect(container.querySelector('[data-legend]')).toBeNull()

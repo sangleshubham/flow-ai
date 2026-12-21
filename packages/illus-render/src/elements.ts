@@ -67,7 +67,7 @@ export function irElements(ir: IR): IrElement[] {
     case 'math':
       return ir.terms.map((t, i) => el('item', `term-${i}`, t.symbol, t.evidence))
     case 'timeline':
-      return [...ir.lanes.map((l) => el('group', l.id, l.label)), ...ir.events.map((e) => el('node', e.id, e.label, e.evidence))]
+      return [...ir.lanes.map((l) => el('node', l.id, l.label)), ...ir.events.map((e) => el('item', e.id, e.label, e.evidence))]
     case 'html':
       return []
   }

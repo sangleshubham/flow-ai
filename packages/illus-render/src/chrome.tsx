@@ -62,6 +62,25 @@ export function Legend() {
   )
 }
 
+function KindSelect({ kind, actions }: { kind: VisualKind; actions: VisualActions }) {
+  const kinds = actions.kinds ?? VisualKind.options
+  // A saved or automatically planned illustration can fall outside the manual choices.
+  const current = kinds.includes(kind) ? kind : ''
+  return (
+    <select
+      className="illus-select"
+      aria-label="Draw as another kind"
+      value={current}
+      onChange={(e) => actions.onKindOverride?.(e.target.value as VisualKind)}
+    >
+      {!current && <option value="" disabled>Choose a diagram</option>}
+      {kinds.map((k) => (
+        <option key={k} value={k}>{k}</option>
+      ))}
+    </select>
+  )
+}
+
 export interface ToolbarProps {
   ir: IR
   groundingScore?: number | undefined
@@ -75,7 +94,6 @@ export interface ToolbarProps {
  * space. Warning badges stay visible; everything else is one click away.
  */
 export function Toolbar({ ir, groundingScore, actions = {}, onExportSvg, onExportPng }: ToolbarProps) {
-  const kinds = actions.kinds ?? VisualKind.options
   const menu = useRef<HTMLDetailsElement>(null)
   useEffect(() => {
     const close = (e: PointerEvent) => {
@@ -144,18 +162,7 @@ export function Toolbar({ ir, groundingScore, actions = {}, onExportSvg, onExpor
           {actions.onKindOverride && (
             <label className="illus-menu-item">
               Draw as{' '}
-              <select
-                className="illus-select"
-                aria-label="Draw as another kind"
-                value={ir.type}
-                onChange={(e) => actions.onKindOverride!(e.target.value as VisualKind)}
-              >
-                {kinds.map((k) => (
-                  <option key={k} value={k}>
-                    {k}
-                  </option>
-                ))}
-              </select>
+              <KindSelect kind={ir.type} actions={actions} />
             </label>
           )}
           {onExportSvg && item('Download SVG', onExportSvg)}
@@ -172,7 +179,6 @@ export function Toolbar({ ir, groundingScore, actions = {}, onExportSvg, onExpor
 }
 
 export function Footer({ legend, actions = {}, onExportSvg, onExportPng, kind }: FooterProps) {
-  const kinds = actions.kinds ?? VisualKind.options
   return (
     <div className="illus-footer">
       {legend && <Legend />}
@@ -188,18 +194,7 @@ export function Footer({ legend, actions = {}, onExportSvg, onExportPng, kind }:
           </button>
         )}
         {actions.onKindOverride && (
-          <select
-            className="illus-select"
-            aria-label="Draw as another kind"
-            value={kind}
-            onChange={(e) => actions.onKindOverride!(e.target.value as VisualKind)}
-          >
-            {kinds.map((k) => (
-              <option key={k} value={k}>
-                {k}
-              </option>
-            ))}
-          </select>
+          <KindSelect kind={kind} actions={actions} />
         )}
         {onExportSvg && (
           <button type="button" className="illus-btn" onClick={onExportSvg}>

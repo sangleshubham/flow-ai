@@ -13,7 +13,7 @@ export function TimelineView({ ir, onReady }: { ir: TimelineIR; onReady: () => v
   return (
     <svg className="illus-svg illus-timeline" width={l.width} height={l.height} viewBox={`0 0 ${l.width} ${l.height}`} role="img" aria-label="Simulated timeline">
       {l.lanes.map((lane) => (
-        <g key={lane.id} className="illus-el illus-lane" data-ir-id={lane.id} data-target={`group:${lane.id}`}>
+        <g key={lane.id} className="illus-el illus-lane" data-ir-id={lane.id} data-target={`node:${lane.id}`}>
           <line className="illus-lane-line" x1={TL.laneLabelW - 8} x2={l.width} y1={lane.y} y2={lane.y} />
           <text x={8} y={lane.y + 4} fontSize={12} fontWeight={600}>
             {lane.label}
@@ -27,7 +27,7 @@ export function TimelineView({ ir, onReady }: { ir: TimelineIR; onReady: () => v
         </text>
       ))}
       {l.events.map((e) => (
-        <g key={e.id} className="illus-el illus-event" data-ir-id={e.id} data-target={`node:${e.id}`} tabIndex={0} aria-label={e.lines.join(' ')}>
+        <g key={e.id} className="illus-el illus-event" data-ir-id={e.id} data-target={`item:${e.id}`} tabIndex={0} aria-label={e.lines.join(' ')}>
           {e.arrow && (
             <>
               <path className="illus-edge-line" d={`M${e.x} ${e.y} L${e.arrow.x2} ${e.arrow.y2}`} />

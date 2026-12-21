@@ -2,6 +2,7 @@ import {
   AnimationIR,
   GraphIR,
   SequenceIR,
+  StateIR,
   TimelineIR,
   defaultStoryboard,
 } from '@illus/core'
@@ -13,22 +14,44 @@ export function localStoryboard(
   ir: unknown,
   planItemId: string,
 ): AnimationIR | null {
+  let events: { target: Target; label: string; evidence: Evidence }[]
   if (kind === 'graph') {
     const graph = GraphIR.safeParse(ir)
-    return graph.success ? defaultStoryboard(graph.data, planItemId) : null
-  }
-  let events: { target: Target; label: string; evidence: Evidence }[]
-  if (kind === 'sequence') {
-    const sequence = SequenceIR.safeParse(ir)
-    if (!sequence.success) return null
-    const names = new Map(
-      sequence.data.participants.map((p) => [p.id, p.label]),
-    )
-    events = sequence.data.messages.map((m) => ({
-      target: `msg:${m.id}`,
-      label: `${names.get(m.from)} → ${names.get(m.to)} · ${m.label}`,
-      evidence: m.evidence,
+    if (!graph.success) return null
+    if (graph.data.nodes.length !== 2)
+      return defaultStoryboard(graph.data, planItemId)
+    events = graph.data.nodes.map((n) => ({
+      target: `node:${n.id}`,
+      label: n.label,
+      evidence: n.evidence,
     }))
+  } else if (kind === 'sequence' || kind === 'state') {
+    const parsed =
+      kind === 'sequence' ? SequenceIR.safeParse(ir) : StateIR.safeParse(ir)
+    if (!parsed.success) return null
+    const diagram = parsed.data
+    const nodes =
+      diagram.type === 'sequence' ? diagram.participants : diagram.states
+    const links =
+      diagram.type === 'sequence' ? diagram.messages : diagram.transitions
+    const names = new Map(nodes.map((n) => [n.id, n.label]))
+    events = links.map((link) => ({
+      target: 'event' in link ? `edge:${link.id}` : `msg:${link.id}`,
+      label: `${names.get(link.from)} → ${names.get(link.to)} · ${
+        'event' in link ? link.event : link.label
+      }`,
+      evidence: link.evidence,
+    }))
+    // Even one transition has two grounded steps: identify the source, then follow the link.
+    if (links.length === 1) {
+      const source = nodes.find((n) => n.id === links[0]!.from)
+      if (source)
+        events.unshift({
+          target: `node:${source.id}`,
+          label: source.label,
+          evidence: source.evidence,
+        })
+    }
   } else if (kind === 'timeline') {
     const timeline = TimelineIR.safeParse(ir)
     if (!timeline.success) return null

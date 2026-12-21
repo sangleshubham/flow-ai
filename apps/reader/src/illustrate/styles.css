@@ -79,14 +79,13 @@
   outline: 3px solid rgb(var(--md-sys-color-primary));
   outline-offset: -3px;
 }
-.illus-record[data-expanded] {
+.illus-pane-body[data-expanded] {
   position: fixed;
   inset: 3vh 3vw;
   z-index: 60;
   border-radius: 16px;
   background: var(--illus-bg);
   box-shadow: 0 24px 64px rgb(0 0 0 / 0.35);
-  overflow: hidden;
 }
 .illus-backdrop {
   position: fixed;
@@ -617,9 +616,26 @@
 .illus-tabs button {
   background: var(--flow-surface);
 }
-.illus-record[data-expanded] {
+.illus-pane-body[data-expanded] {
   border: 1px solid var(--flow-border);
   animation: flow-rise 0.24s ease-out;
+  margin: 0;
+  background-color: var(--illus-bg);
+  overflow: auto;
+}
+.illus-pane-body[data-expanded].illus-pane-body-visual {
+  padding: 0;
+}
+.illus-pane-body[data-expanded] .illus-visual-panel {
+  border: 0;
+}
+.illus-pane-body[data-expanded] :is(.illus-tabs, .illus-about) {
+  display: none;
+}
+.illus-pane-body .illus-close-large {
+  position: absolute;
+  top: 12px;
+  right: 12px;
 }
 .illus-backdrop {
   backdrop-filter: blur(5px);

@@ -45,3 +45,4 @@ export type {
   BookRunStatus,
   SectionRunState,
 } from './book-run.ts'
+export { localStoryboard } from './storyboard.ts'
