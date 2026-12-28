@@ -1,0 +1,39 @@
+{
+  "key": "02336ca952a7c61a38b0ca2ca521d5593c4f7f228a6c4cb6cf85617f6f785554",
+  "source": "handwritten",
+  "role": "extractor.template",
+  "promptVersion": "1.1.0",
+  "model": "gpt-6.2-sol",
+  "effort": "medium",
+  "schemaName": "TemplateIR",
+  "templateId": "array",
+  "data": {
+    "type": "template",
+    "templateId": "array",
+    "props": {
+      "label": "Log",
+      "values": [
+        "entry",
+        "entry",
+        "entry",
+        "entry",
+        "entry"
+      ]
+    },
+    "evidence": [
+      {
+        "path": "values",
+        "evidence": {
+          "blockId": "9604b90977df58f0:2:chapter-2-math-and-figures/2-2-figures:2#b1",
+          "quote": "Figure 2.2 A log with five entries"
+        }
+      }
+    ]
+  },
+  "usage": {
+    "input": 1181,
+    "output": 200,
+    "cachedInput": 0
+  },
+  "note": "synthetic.epub: extractor.template for 2.2 Figures id=\"p1\". Written from packages/illus-pipeline/test/fixtures/synthetic-calls.ts."
+}

@@ -39,7 +39,10 @@ export interface PaneContentProps {
   state: PaneState
   commands: PaneCommands
   sections?: readonly SectionNode[]
-  renderVisual(record: VisualRecord): ReactNode
+  renderVisual(
+    record: VisualRecord,
+    controls: { expanded: boolean; onExpand(): void },
+  ): ReactNode
 }
 
 /** Presentational state table; runtime effects stay outside component tests and SSR. */
@@ -73,6 +76,28 @@ export function PaneContent({
     if (s.bookRun.status === 'confirm') setBookView(true)
   }, [s.bookRun.status])
   const whole = hasBook && bookView
+  // A redraw replaces the cache key and unmounts RecordView while it runs. Keep the
+  // dialog on the section instead so the busy state and replacement share one surface.
+  const [expanded, setExpanded] = React.useState(false)
+  const panel = React.useRef<HTMLDivElement>(null)
+  React.useEffect(() => {
+    setExpanded(false)
+  }, [s.section?.sectionId, whole])
+  React.useEffect(() => {
+    if (!expanded) return
+    const escape = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return
+      e.preventDefault()
+      setExpanded(false)
+    }
+    document.addEventListener('keydown', escape)
+    return () => document.removeEventListener('keydown', escape)
+  }, [expanded])
+  React.useEffect(() => {
+    if (expanded && !panel.current?.contains(document.activeElement))
+      panel.current?.focus({ preventScroll: true })
+  }, [expanded, showVisual, record?.cacheKey])
+
   const Pin = s.pinned ? RiPushpinFill : RiPushpinLine
   const pinLabel = s.pinned ? 'Unpin visual' : 'Pin visual'
   return (
@@ -146,11 +171,34 @@ export function PaneContent({
               )}
             </div>
           )}
+          {expanded && (
+            <div
+              className="illus-backdrop"
+              aria-hidden="true"
+              onClick={() => setExpanded(false)}
+            />
+          )}
           <div
+            ref={panel}
+            data-expanded={expanded || undefined}
+            role={expanded ? 'dialog' : undefined}
+            aria-modal={expanded || undefined}
+            aria-label={expanded ? path.at(-1) ?? 'Illustration' : undefined}
+            tabIndex={expanded ? -1 : undefined}
             className={`illus-pane-body${
               showVisual ? ' illus-pane-body-visual' : ''
             }`}
           >
+            {expanded && !showVisual && (
+              <button
+                type="button"
+                className="illus-close-large"
+                aria-label="Close large view"
+                onClick={() => setExpanded(false)}
+              >
+                <FiX />
+              </button>
+            )}
             {!showVisual && (
               <div className="illus-motif" aria-hidden="true">
                 <svg viewBox="0 0 180 92" fill="none">
@@ -391,7 +439,10 @@ export function PaneContent({
                   ) : (
                     <QualityWarning record={record} />
                   )}
-                  {renderVisual(record)}
+                  {renderVisual(record, {
+                    expanded,
+                    onExpand: () => setExpanded((open) => !open),
+                  })}
                 </div>
                 {(caption || s.overview) && (
                   <details className="illus-about">

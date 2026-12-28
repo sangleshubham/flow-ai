@@ -1,6 +1,7 @@
 // Password access to the known owner; creates the same revocable session as ChatGPT sign-in.
 import type { NextApiRequest, NextApiResponse } from 'next'
 
+import { CLEAR_GUEST } from '../../security/guest'
 import { passwordMatches, safeNext } from '../../security/login'
 import { createRateLimiter } from '../../security/rate-limit'
 import { getIllusServer } from '../../server/llm'
@@ -42,6 +43,9 @@ export default async function handler(
   }
   const sub = await server.ownerSub()
   if (!sub) return back('config')
-  res.setHeader('Set-Cookie', server.sessions.issueSession({ sub }))
+  res.setHeader('Set-Cookie', [
+    server.sessions.issueSession({ sub }),
+    CLEAR_GUEST,
+  ])
   return res.redirect(303, safeNext(req.body?.next))
 }

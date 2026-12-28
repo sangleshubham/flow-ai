@@ -1,0 +1,26 @@
+{
+  "key": "8bac211b3ac0e9f410283956cbdd0ecd06ec6648f4273058e9f4f5a208c84b27",
+  "source": "handwritten",
+  "role": "critic",
+  "promptVersion": "1.0.0",
+  "model": "gpt-6.2-sol",
+  "effort": "low",
+  "schemaName": "CriticReport",
+  "prefix": "",
+  "body": "<intent>How a client request reaches the log and the followers</intent>\n<ir_summary kind=\"graph\">{\"type\":\"graph\",\"title\":\"Request path\",\"direction\":\"LR\",\"nodes\":[{\"id\":\"leader\",\"label\":\"Leader\",\"shape\":\"box\"},{\"id\":\"log\",\"label\":\"Log\",\"shape\":\"store\"},{\"id\":\"followers\",\"label\":\"Followers\",\"shape\":\"box\"}],\"edges\":[{\"id\":\"e1\",\"from\":\"leader\",\"to\":\"log\",\"label\":\"append\",\"style\":\"solid\"},{\"id\":\"e2\",\"from\":\"leader\",\"to\":\"followers\",\"label\":\"AppendEntries\",\"style\":\"solid\"}],\"groups\":[]}</ir_summary>",
+  "data": {
+    "pass": true,
+    "scores": {
+      "legibility": 5,
+      "intentMatch": 5,
+      "clutter": 5
+    },
+    "issues": []
+  },
+  "usage": {
+    "input": 125,
+    "output": 150,
+    "cachedInput": 0
+  },
+  "note": "evals/test/quality-prompts.test.ts: critic-clean-graph"
+}

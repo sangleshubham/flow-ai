@@ -4,7 +4,9 @@
 import { AccountRefusedError } from '@illus/llm/server'
 import type { NextApiRequest, NextApiResponse } from 'next'
 
+import { CLEAR_GUEST } from '../../../../security/guest'
 import { safeNext } from '../../../../security/login'
+import { desktopSignIn } from '../../../../server/auth/desktop'
 import { getIllusServer } from '../../../../server/llm'
 
 const PENDING_COOKIE = 'illus_chatgpt_pending'
@@ -56,6 +58,7 @@ export default async function handler(
     const claims = await auth.callback(params, req.cookies[PENDING_COOKIE])
     res.setHeader('Set-Cookie', [
       server.sessions.issueSession(claims),
+      CLEAR_GUEST,
       `${PENDING_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`,
     ])
     // The first sign-in claimed the reader (ADR 0047). The Edge gate only admits ILLUS_ALLOWED_ACCOUNT_ID,
@@ -183,11 +186,14 @@ export default async function handler(
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 
 function pastePage(res: NextApiResponse, url: string) {
-  const origin = process.env.ILLUS_PUBLIC_URL
-  const helper = origin?.startsWith('https://')
-    ? `<h2>Automatic return on desktop</h2><p>On the computer running your browser, <a download href="/flow-signin.mjs">download the sign-in helper</a> once. With Node.js installed, run this from your downloads folder whenever you need to sign in.</p>` +
-      `<pre style="white-space:pre-wrap;overflow-wrap:anywhere">node flow-signin.mjs ${esc(
-        new URL(origin).origin,
+  const desktop = desktopSignIn()
+  const instructions = desktop?.npx
+    ? 'Run this in a terminal on the computer with your browser. You’ll need Node.js 22 or newer.'
+    : '<a download href="/flow-signin.mjs">Download the helper</a> and run this from your downloads folder with Node.js 22 or newer.'
+  const helper = desktop
+    ? `<h2>Automatic return on desktop</h2><p>${instructions}</p>` +
+      `<pre style="white-space:pre-wrap;overflow-wrap:anywhere;user-select:all">${esc(
+        desktop.command,
       )}</pre>` +
       `<p>Approve access in the browser that opens. It returns to your library automatically.</p><h2>Or finish manually</h2>`
     : ''

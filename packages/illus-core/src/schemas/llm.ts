@@ -132,7 +132,7 @@ const checkRoles = <T extends Record<RoleName, RoleSpec>>(roles: T): T => roles
 
 /** The §9 roles table. Owners of each prompt are listed in CLAUDE.md. */
 export const ROLES = checkRoles({
-  // `fast` is gpt-6-luna; indexer and glossary run there at medium (ADR 0058).
+  // The high-volume concept pass can be tuned independently of the standard tier.
   indexer: {
     tier: 'fast',
     escalationTier: 'standard',
@@ -140,7 +140,7 @@ export const ROLES = checkRoles({
     schemas: ['IndexerOutput'],
   },
   glossary: { tier: 'fast', effort: 'medium', schemas: ['GlossaryOutput'] },
-  // Stays on gpt-6.1-sol: one call per book that feeds every later prompt (ADR 0058).
+  // Standard tier: one call per book that feeds every later prompt (ADR 0058).
   'book-summary': {
     tier: 'standard',
     effort: 'medium',

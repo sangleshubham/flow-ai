@@ -71,7 +71,7 @@ describe('requestSection', () => {
       kind: 'graph',
       spec: null,
       validation: { ok: true, retried: false, escalated: false },
-      models: { 'extractor.graph': 'gpt-6.1-sol@medium' },
+      models: { 'extractor.graph': 'gpt-6.2-sol@medium' },
       promptVersions: { 'extractor.graph': '1.0.0' },
       usageTokens: 110,
     })
@@ -297,7 +297,7 @@ describe('requestSection', () => {
     ])
     expect(r.of('item-ready')[0]!.record).toMatchObject({
       validation: { retried: true, escalated: true },
-      models: { 'extractor.graph': 'gpt-6-astra@medium' },
+      models: { 'extractor.graph': 'gpt-6.3-astra@high' },
     })
   })
 
@@ -315,7 +315,7 @@ describe('requestSection', () => {
     // The run that actually produced the IR stays in the record.
     expect(stored).toMatchObject({
       validation: { retried: true, escalated: true },
-      models: { 'extractor.graph': 'gpt-6-astra@medium' },
+      models: { 'extractor.graph': 'gpt-6.3-astra@high' },
     })
     const calls = llm.calls.length
     const again = await collect(pipelineWith(repos, llm).requestSection(L))
@@ -697,7 +697,7 @@ describe('requestSection', () => {
             ir: make.graphIR(),
             report: make.validationReport(),
             promptVersions: { patcher: '1.0.0' },
-            models: { patcher: 'gpt-6.1-sol@medium' },
+            models: { patcher: 'gpt-6.2-sol@medium' },
             usageTokens: 5,
           }
         },
@@ -710,8 +710,8 @@ describe('requestSection', () => {
     expect(patched).toEqual(['g'])
     expect(ready.g!.animation).toEqual(make.animationIR())
     expect(ready.g!.models).toEqual({
-      patcher: 'gpt-6.1-sol@medium',
-      animator: 'gpt-6.1-sol@medium',
+      patcher: 'gpt-6.2-sol@medium',
+      animator: 'gpt-6.2-sol@medium',
     })
     expect(ready.tr).toMatchObject({
       kind: 'trace',
@@ -1376,7 +1376,7 @@ describe('requestSection', () => {
     expect(repair.ctx.body).toContain('animation-grounding')
     expect(record).toMatchObject({
       usageTokens: 330,
-      models: { repair: 'gpt-6.1-sol@medium' },
+      models: { repair: 'gpt-6.2-sol@medium' },
       promptVersions: { repair: '1.0.0' },
     })
   })

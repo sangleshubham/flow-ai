@@ -2,8 +2,8 @@
   "name": "@flow/reader",
   "private": true,
   "scripts": {
-    "predev": "pnpm --filter @illus/tracer build:assets",
-    "prebuild": "pnpm --filter @illus/tracer build:assets",
+    "predev": "pnpm run prebuild",
+    "prebuild": "node scripts/copy-signin.mjs && pnpm --filter @illus/tracer build:assets",
     "dev": "cross-env RECOIL_DUPLICATE_ATOM_KEY_CHECKING_ENABLED=false next dev -p 7127",
     "build": "next build",
     "analyze": "cross-env ANALYZE=true next build",

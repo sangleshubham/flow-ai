@@ -40,15 +40,29 @@ Follow [deploy.md](deploy.md). Docker generates secrets once and stores them pri
 
 ### Automatic return on desktop
 
-Open your HTTPS reader’s login page and expand **Sign in without pasting a URL**. Download `flow-signin.mjs` once from your trusted reader. On the **computer running your browser**, use Node.js 24 to run the command shown on the page from the download folder. For example, with your own reader address in place of the example domain, run
+Open the HTTPS reader’s login page and expand **Sign in without pasting a URL**. Use **Copy command** and run it in a terminal on the computer with your browser. The helper requires Node.js 22 or newer.
 
-```sh
-node flow-signin.mjs https://reader.example.org
-```
+- If the page offers **Download the helper**, download it first and run the copied command from your downloads folder.
+- When the npm package is enabled, run `npx flowai-signin` for `https://flowai.shubhamsangle.com` or `npx flowai-signin https://reader.example.org` for your own HTTPS reader. Add `--no-open` to print the link and choose your browser.
 
-From a local checkout you can run `node apps/reader/public/flow-signin.mjs https://reader.example.org` instead. The helper starts a temporary listener on `127.0.0.1:7199`, opens your default browser, and returns you to the same reader after approval. It exits after one return or ten minutes. The reader exchanges the code and stores the encrypted tokens. Only run the helper for a reader you trust with that access.
+The helper listens on `127.0.0.1:7199`, opens your default browser and returns you to the same reader after approval. It exits after one matching return or ten minutes. The reader exchanges the code and stores the encrypted tokens. Only run the helper for a reader you trust with that access.
+
+New dynamic registrations request the name `flowai`. An issued client ID can retain its previous name. Existing sessions and registrations are preserved.
 
 Bookmark the reader itself. A valid browser session skips the login page for up to 30 days. Run the helper again if you need to reauthorize. No background process is required.
+
+### Releasing the desktop helper
+
+From the repository root, test the package locally before publishing.
+
+```sh
+cd packages/flowai-signin
+npm test
+npm pack
+npx ./flowai-signin-0.1.1.tgz --help
+```
+
+To release the tested archive under your npm account, run `npm publish ./flowai-signin-0.1.1.tgz --access public` from the same directory. Verify the published package and its owner before setting `ILLUS_SIGNIN_NPX=true` on the reader. Restart the server or recreate the container to apply the change. Leave this flag off until then. Development and production builds copy the same executable into the reader for direct download.
 
 ### Manual return
 

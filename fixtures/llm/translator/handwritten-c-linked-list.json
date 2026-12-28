@@ -2,7 +2,7 @@
   "source": "handwritten",
   "role": "translator",
   "promptVersion": "1.0.0",
-  "model": "gpt-6.1-sol",
+  "model": "gpt-6.2-sol",
   "effort": "high",
   "schemaName": "Translation",
   "prefix": "<book_context><title>W7 synthetic algorithm examples</title></book_context>",

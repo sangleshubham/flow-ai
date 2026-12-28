@@ -20,7 +20,7 @@ describe('createIllusServer (env, §9 table)', () => {
     const key = await fixtureKey({
       role: 'planner',
       promptVersion: '1.0.0',
-      model: 'gpt-6.1-sol',
+      model: 'gpt-6.2-sol',
       prefix: 'P',
       body: 'B',
     })
@@ -32,7 +32,7 @@ describe('createIllusServer (env, §9 table)', () => {
         source: 'handwritten',
         role: 'planner',
         promptVersion: '1.0.0',
-        model: 'gpt-6.1-sol',
+        model: 'gpt-6.2-sol',
         effort: 'medium',
         schemaName: 'VisualPlan',
         data: plan,

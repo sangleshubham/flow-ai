@@ -40,6 +40,8 @@ export default {
   'typography.zoom': 'ズーム',
 
   'theme.title': 'テーマ',
+  'theme.dark_mode': 'ダークモード',
+  'theme.light_mode': 'ライトモード',
   'theme.source_color': 'ソースカラー',
   'theme.background_color': '背景色',
 

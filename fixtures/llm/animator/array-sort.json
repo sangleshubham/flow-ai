@@ -2,7 +2,7 @@
   "source": "handwritten",
   "role": "animator",
   "promptVersion": "2.0.0",
-  "model": "gpt-6.1-sol",
+  "model": "gpt-6.2-sol",
   "effort": "medium",
   "schemaName": "AnimationIR",
   "prefix": "Animate a validated IR using grounded step actions. Return only AnimationIR JSON.",
@@ -53,5 +53,5 @@
     ]
   },
   "note": "Original synthetic adjacent-swap worked example.",
-  "key": "1b43b639cae9aff37dc6403959b0d7750b402374e14acf35dd8216fbd856929b"
+  "key": "c88af78b61fdf84ba88d9e22ea8497e275fe3147000ba398194b054015527727"
 }

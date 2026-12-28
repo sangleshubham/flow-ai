@@ -7,6 +7,7 @@ import {
   useColorScheme,
   useTranslation,
 } from '@flow/reader/hooks'
+import { useGuest } from '@flow/reader/hooks/useGuest'
 import { localeNames } from '@flow/reader/locales'
 import { useSettings } from '@flow/reader/state'
 
@@ -17,6 +18,7 @@ import { Page } from '../Page'
 const IllustrateSettings = dynamic(() => import('../../illustrate/IllustrateSettings').then((m) => m.IllustrateSettings), { ssr: false })
 
 export const Settings: React.FC = () => {
+  const guest = useGuest()
   const { scheme, setScheme } = useColorScheme()
   const { asPath, push, locale, locales } = useRouter()
   const [settings, setSettings] = useSettings()
@@ -76,7 +78,7 @@ export const Settings: React.FC = () => {
             {t('cache.clear')}
           </Button>
         </Item>
-        <IllustrateSettings />
+        {!guest && <IllustrateSettings />}
       </div>
     </Page>
   )

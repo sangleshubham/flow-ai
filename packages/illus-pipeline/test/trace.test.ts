@@ -67,12 +67,12 @@ describe('trace execution and fallback routing', () => {
     expect(result.of('item-failed')).toEqual([])
     const record = result.of('item-ready')[0]!.record
     expect(record.usageTokens).toBe(330)
-    expect(record.models).toHaveProperty('trace-fixer', 'gpt-6.1-sol@medium')
+    expect(record.models).toHaveProperty('trace-fixer', 'gpt-6.2-sol@medium')
     const stored = await repos.traces.get(record.traceKey!)
     expect(stored).toMatchObject({
       mode: 'executed',
       translation: { python: 'fixed2' },
-      models: { 'trace-fixer': 'gpt-6.1-sol' },
+      models: { 'trace-fixer': 'gpt-6.2-sol' },
       efforts: { 'trace-fixer': 'medium' },
     })
     expect(llm.calls.filter((c) => c.role === 'trace-fixer')).toHaveLength(2)

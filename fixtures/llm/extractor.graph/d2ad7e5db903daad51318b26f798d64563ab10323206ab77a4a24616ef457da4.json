@@ -1,0 +1,18 @@
+{
+  "key": "d2ad7e5db903daad51318b26f798d64563ab10323206ab77a4a24616ef457da4",
+  "source": "handwritten",
+  "role": "extractor.graph",
+  "promptVersion": "2.0.0",
+  "model": "gpt-6.2-sol",
+  "effort": "medium",
+  "schemaName": "GraphSource",
+  "data": {
+    "source": "title Binary search range\ndirection right\nlo [icon: code] @b2 \"mid = (lo + hi) // 2\"\nhi [icon: code] @b2 \"mid = (lo + hi) // 2\"\nmid [icon: search] @b2 \"mid = (lo + hi) // 2\"\nlo > mid @b2 \"mid = (lo + hi) // 2\"\nhi > mid @b2 \"mid = (lo + hi) // 2\""
+  },
+  "usage": {
+    "input": 894,
+    "output": 200,
+    "cachedInput": 0
+  },
+  "note": "synthetic.epub: extractor.graph for 1.2 Code id=\"p1\". Written from packages/illus-pipeline/test/fixtures/synthetic-calls.ts."
+}

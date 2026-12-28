@@ -1,0 +1,21 @@
+{
+  "name": "flowai-signin",
+  "version": "0.1.1",
+  "description": "Sign in to Flow AI with ChatGPT from your desktop browser.",
+  "license": "AGPL-3.0-only",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sangleshubham/flow-ai.git",
+    "directory": "packages/flowai-signin"
+  },
+  "bin": {
+    "flowai-signin": "flow-signin.mjs"
+  },
+  "files": ["flow-signin.mjs"],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  }
+}

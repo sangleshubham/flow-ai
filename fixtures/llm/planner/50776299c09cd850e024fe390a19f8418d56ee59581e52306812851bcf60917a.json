@@ -1,0 +1,38 @@
+{
+  "key": "50776299c09cd850e024fe390a19f8418d56ee59581e52306812851bcf60917a",
+  "source": "handwritten",
+  "role": "planner",
+  "promptVersion": "1.2.0",
+  "model": "gpt-6.2-sol",
+  "effort": "medium",
+  "schemaName": "VisualPlan",
+  "data": {
+    "sectionId": "9604b90977df58f0:3:chapter-3-long-sections/3-1-an-oversized-section-without-subheadings-par:2",
+    "needsVisual": true,
+    "reason": "Heartbeats and rejected entries are messages between leader and followers over time.",
+    "items": [
+      {
+        "planItemId": "p1",
+        "kind": "sequence",
+        "intent": "Leader heartbeats to followers and followers rejecting mismatched entries",
+        "conceptIds": [],
+        "priority": 1,
+        "animate": true
+      },
+      {
+        "planItemId": "p2",
+        "kind": "timeline",
+        "intent": "Leader and follower activity when heartbeats stop",
+        "conceptIds": [],
+        "priority": 2,
+        "animate": true
+      }
+    ]
+  },
+  "usage": {
+    "input": 3988,
+    "output": 200,
+    "cachedInput": 0
+  },
+  "note": "synthetic.epub: planner for 3.1 An Oversized Section Without Subheadings (part 2). Written from packages/illus-pipeline/test/fixtures/synthetic-calls.ts."
+}

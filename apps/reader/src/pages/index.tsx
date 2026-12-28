@@ -25,6 +25,7 @@ import {
   useMobile,
   useTranslation,
 } from '../hooks'
+import { useGuest } from '../hooks/useGuest'
 import { reader, useReaderSnapshot } from '../models'
 import { pack } from '../sync'
 
@@ -76,6 +77,7 @@ export default function Index() {
 }
 
 const Library: React.FC = () => {
+  const guest = useGuest()
   const books = useLibrary()
   const covers = useLiveQuery(() => db?.covers.toArray() ?? [])
   const t = useTranslation('home')
@@ -227,6 +229,13 @@ const Library: React.FC = () => {
             </div>
           )}
         </div>
+        {guest && guest !== 'local' && (
+          <p className="guest-note">
+            {guest === 'chatgpt'
+              ? 'Sign in with ChatGPT to enable illustrations.'
+              : 'Sign in to enable illustrations.'}
+          </p>
+        )}
         {error && <p role="alert">{error}</p>}
         {books.length ? (
           <>
@@ -269,8 +278,9 @@ const Library: React.FC = () => {
                 <em>first book.</em>
               </h2>
               <p>
-                Drop an EPUB here to start reading. Choose Illustrate in the
-                reader to turn a passage into an interactive diagram.
+                Drop an EPUB here to start reading.{' '}
+                {!guest &&
+                  'Choose Illustrate in the reader to turn a passage into an interactive diagram.'}
               </p>
               {picker}
               <small>Books are stored in this browser.</small>

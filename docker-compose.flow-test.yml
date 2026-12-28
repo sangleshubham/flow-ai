@@ -1,0 +1,21 @@
+# Isolated preview. Start with docker compose -f docker-compose.flow-test.yml up -d --build
+name: flow-test
+services:
+  reader:
+    image: flow-test-reader:local
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - 172.17.0.1:3011:3000
+    environment:
+      ILLUS_PUBLIC_URL: https://flow-test.shubhamsangle.fyi
+      ILLUS_LLM_MODE: live
+      ILLUS_LLM_PROVIDER: chatgpt-plan
+      ILLUS_ACCESS: open
+      ILLUS_DATA_DIR: /data
+    volumes:
+      - reader-data:/data
+volumes:
+  reader-data:

@@ -84,7 +84,7 @@ describe('Sign in with ChatGPT', () => {
         'openid profile email offline_access resource.invoke chatgpt.tokens.use.direct',
       resource: 'https://api.openai.com/v1',
       code_challenge_method: 'S256',
-      agent_name_hint: 'AI Illustrated Reader',
+      agent_name_hint: 'flowai',
       ext_agent_host_id: (await store.loadRegistration()).hostId,
     })
     expect(q.get('ext_agent_host_id')).toMatch(/^urn:uuid:[0-9a-f-]{36}$/)
@@ -450,6 +450,7 @@ it('uses dynamic registration for a new visitor and the saved client only for a 
   await signIn()
   const fresh = new URL((await auth.start()).url).searchParams
   expect(fresh.get('client_id')).toBe('dynamic_agent_client')
+  expect(fresh.get('agent_name_hint')).toBe('flowai')
   expect(fresh.has('id_token_hint')).toBe(false)
   const returning = new URL((await auth.start({ sub: 'user-abc' })).url)
     .searchParams

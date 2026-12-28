@@ -195,8 +195,8 @@ export function IllustratePane({
             void retryActivate()
           },
         }}
-        renderVisual={(record) => (
-          <RecordView key={record.cacheKey} record={record} />
+        renderVisual={(record, controls) => (
+          <RecordView key={record.cacheKey} record={record} {...controls} />
         )}
       />
     </div>

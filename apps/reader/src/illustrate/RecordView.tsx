@@ -1,7 +1,7 @@
 import { Player, PlaybackControls, ScenePlayer } from '@illus/anim'
 import { conceptModelIdOf, sectionView } from '@illus/concepts'
 import type { SectionView } from '@illus/concepts'
-import { buildFrames, IR } from '@illus/core'
+import { buildFrames } from '@illus/core'
 import type {
   Block,
   ConceptModel,
@@ -14,6 +14,7 @@ import type {
   VisualKind,
   VisualRecord,
 } from '@illus/core'
+import { localStoryboard } from '@illus/pipeline'
 import {
   VisualView,
   irElements,
@@ -22,7 +23,7 @@ import {
   templateRegistry,
   watchFlowTheme,
 } from '@illus/render'
-import type { EvidenceEvent } from '@illus/render'
+import type { EvidenceEvent, VisualActions } from '@illus/render'
 import { TraceView } from '@illus/tracer'
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
@@ -31,7 +32,6 @@ import { subscribeKey } from 'valtio/utils'
 import { ConceptModelView } from './ConceptModelView'
 import {
   activeSections,
-  enabledKinds,
   getRepos,
   highlightEvidence,
   parsedVisual,
@@ -54,11 +54,16 @@ subscribeKey(
   true,
 )
 
-export function RecordView({ record }: { record: VisualRecord }) {
+type RecordProps = { record: VisualRecord } & Pick<
+  VisualActions,
+  'expanded' | 'onExpand'
+>
+
+export function RecordView({ record, ...controls }: RecordProps) {
   return record.kind === 'trace' ? (
     <ExecutedTraceView record={record} />
   ) : (
-    <StaticRecordView key={record.cacheKey} record={record} />
+    <StaticRecordView key={record.cacheKey} record={record} {...controls} />
   )
 }
 
@@ -222,7 +227,7 @@ function GraphScene({
   )
 }
 
-function StaticRecordView({ record }: { record: VisualRecord }) {
+function StaticRecordView({ record, expanded, onExpand }: RecordProps) {
   const [diagramMode, setDiagramMode] = useState(
     () => diagramModes.get(record.cacheKey) ?? pane.preferences.diagramMode,
   )
@@ -236,7 +241,6 @@ function StaticRecordView({ record }: { record: VisualRecord }) {
     evidence?: EvidenceEvent['evidence']
   } | null>(null)
   const [mathBlock, setMathBlock] = useState<Block | undefined>()
-  const [expanded, setExpanded] = useState(false)
   const [reporting, setReporting] = useState(false)
   const animationJson = record.animation ? JSON.stringify(record.animation) : ''
   const irJson = JSON.stringify(record.ir)
@@ -244,18 +248,25 @@ function StaticRecordView({ record }: { record: VisualRecord }) {
   // replace the diagram DOM and drop keyboard focus from the element the reader is on.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const parsed = useMemo(() => parsedVisual(record), [irJson])
+  // Static plans can be redrawn as processes. Derive steps from the finished diagram itself,
+  // including cached visuals, without a second request or writing to the user's saved record.
+  const previewing =
+    pane.previews[record.planItemId]?.cacheKey === record.cacheKey
+  const animations = pane.preferences.flags.animations
   const frames = useMemo(() => {
-    if (!animationJson) return []
+    if (!animations || previewing || !parsed.success) return []
     try {
-      return buildFrames(
-        IR.parse(JSON.parse(irJson)),
-        JSON.parse(animationJson),
-        { templates: templateRegistry },
-      )
+      const ir = parsed.data
+      const animation = animationJson
+        ? JSON.parse(animationJson)
+        : localStoryboard(ir.type, ir, record.planItemId)
+      return animation
+        ? buildFrames(ir, animation, { templates: templateRegistry })
+        : []
     } catch {
       return []
     }
-  }, [irJson, animationJson])
+  }, [parsed, animationJson, animations, previewing, record.planItemId])
   const sourceBlockId =
     parsed.success && parsed.data.type === 'math'
       ? parsed.data.sourceBlockId
@@ -362,12 +373,12 @@ function StaticRecordView({ record }: { record: VisualRecord }) {
     onRegenerate: () => setRegenerate(true),
     onKindOverride: (kind: VisualKind) =>
       requestVisual({ kindOverride: kind, planItemId: record.planItemId }),
-    kinds: enabledKinds(),
+    kinds: ['graph', 'sequence', 'state', 'timeline'] as const,
     onVote: (value: 'up' | 'down') => {
       void vote(value)
     },
     vote: record.feedback?.vote,
-    onExpand: () => setExpanded((open) => !open),
+    onExpand,
     expanded,
     menuExtra: (
       <>
@@ -418,7 +429,6 @@ function StaticRecordView({ record }: { record: VisualRecord }) {
     />
   )
   const hasAnimation =
-    pane.preferences.flags.animations &&
     frames.length > 0 &&
     !(conceptModelId && model === undefined) &&
     !(model && section)
@@ -492,187 +502,164 @@ function StaticRecordView({ record }: { record: VisualRecord }) {
       renderFrame()
     )
   return (
-    <>
-      {expanded && (
-        <div
-          className="illus-backdrop"
-          aria-hidden="true"
-          onClick={() => setExpanded(false)}
-        />
+    <div
+      className="illus-record"
+      onContextMenu={(e) => {
+        const element = (e.target as Element).closest('[data-ir-id]')
+        if (!element) return
+        e.preventDefault()
+        const id = element.getAttribute('data-ir-id')!
+        setWrong({
+          irId: id,
+          evidence: irElements(shownIr).find((el) => el.id === id)?.evidence,
+        })
+        setNote('')
+      }}
+    >
+      {record.stale && (
+        <p role="status">
+          This saved illustration is from an earlier version. Regenerate to
+          update it.
+        </p>
       )}
-      <div
-        className="illus-record"
-        data-expanded={expanded || undefined}
-        role={expanded ? 'dialog' : undefined}
-        aria-modal={expanded || undefined}
-        aria-label={expanded ? item?.intent ?? 'Illustration' : undefined}
-        onKeyDown={(e) => {
-          if (e.key === 'Escape' && expanded) {
-            // Close the large view only; the pane's own Escape handler checks defaultPrevented.
+      {simulated && (
+        <p role="status">Simulated illustration: {simulated.message}</p>
+      )}
+      {hasAnimation && (
+        <div
+          className="illus-diagram-mode"
+          role="group"
+          aria-label="Diagram view"
+        >
+          {(['static', 'animated'] as const).map((mode) => (
+            <button
+              key={mode}
+              type="button"
+              aria-pressed={diagramMode === mode}
+              onClick={() => {
+                diagramModes.set(record.cacheKey, mode)
+                setDiagramMode(mode)
+              }}
+            >
+              {mode === 'static' ? 'Static' : 'Animated'}
+            </button>
+          ))}
+        </div>
+      )}
+      {body}
+      {regenerate && (
+        <form
+          className="illus-inline-form"
+          onSubmit={(e) => {
             e.preventDefault()
-            setExpanded(false)
-          }
-        }}
-        onContextMenu={(e) => {
-          const element = (e.target as Element).closest('[data-ir-id]')
-          if (!element) return
-          e.preventDefault()
-          const id = element.getAttribute('data-ir-id')!
-          setWrong({
-            irId: id,
-            evidence: irElements(shownIr).find((el) => el.id === id)?.evidence,
-          })
-          setNote('')
-        }}
-      >
-        {record.stale && (
-          <p role="status">
-            This saved illustration is from an earlier version. Regenerate to
-            update it.
+            requestVisual({ instruction, planItemId: record.planItemId })
+            setRegenerate(false)
+          }}
+        >
+          <label>
+            Instruction{' '}
+            <textarea
+              maxLength={300}
+              value={instruction}
+              onChange={(e) => setInstruction(e.target.value)}
+            />
+          </label>
+          <small>{instruction.length}/300</small>
+          <button type="submit">Regenerate with instruction</button>
+          <button type="button" onClick={() => setRegenerate(false)}>
+            Cancel
+          </button>
+        </form>
+      )}
+      {feedbackOpen && (
+        <form
+          className="illus-inline-form"
+          onSubmit={(e) => {
+            e.preventDefault()
+            void updateRecord({
+              ...record,
+              feedback: { vote: 'down', note },
+            }).then(() => {
+              setFeedbackOpen(false)
+              pane.announcement = 'Feedback saved.'
+            })
+          }}
+        >
+          <label>
+            Feedback note (optional)
+            <textarea value={note} onChange={(e) => setNote(e.target.value)} />
+          </label>
+          <button>Save feedback</button>
+        </form>
+      )}
+      {reporting && !wrong && (
+        <div
+          className="illus-inline-form"
+          role="group"
+          aria-label="Element feedback"
+        >
+          <h3>Which element is wrong?</h3>
+          <p className="illus-hint">
+            Tip: right-click an element in the diagram to report it directly.
           </p>
-        )}
-        {simulated && (
-          <p role="status">Simulated illustration: {simulated.message}</p>
-        )}
-        {hasAnimation && (
-          <div
-            className="illus-diagram-mode"
-            role="group"
-            aria-label="Diagram view"
-          >
-            {(['static', 'animated'] as const).map((mode) => (
+          <div className="illus-element-list">
+            {irElements(shownIr).map((el) => (
               <button
-                key={mode}
-                type="button"
-                aria-pressed={diagramMode === mode}
+                key={el.id}
                 onClick={() => {
-                  diagramModes.set(record.cacheKey, mode)
-                  setDiagramMode(mode)
+                  setWrong({ irId: el.id, evidence: el.evidence })
+                  setNote('')
+                  setReporting(false)
                 }}
               >
-                {mode === 'static' ? 'Static' : 'Animated'}
+                {el.label}
               </button>
             ))}
           </div>
-        )}
-        {body}
-        {regenerate && (
-          <form
-            className="illus-inline-form"
-            onSubmit={(e) => {
-              e.preventDefault()
-              requestVisual({ instruction, planItemId: record.planItemId })
-              setRegenerate(false)
-            }}
-          >
-            <label>
-              Instruction{' '}
-              <textarea
-                maxLength={300}
-                value={instruction}
-                onChange={(e) => setInstruction(e.target.value)}
-              />
-            </label>
-            <small>{instruction.length}/300</small>
-            <button type="submit">Regenerate with instruction</button>
-            <button type="button" onClick={() => setRegenerate(false)}>
-              Cancel
-            </button>
-          </form>
-        )}
-        {feedbackOpen && (
-          <form
-            className="illus-inline-form"
-            onSubmit={(e) => {
-              e.preventDefault()
-              void updateRecord({
-                ...record,
-                feedback: { vote: 'down', note },
-              }).then(() => {
-                setFeedbackOpen(false)
-                pane.announcement = 'Feedback saved.'
-              })
-            }}
-          >
-            <label>
-              Feedback note (optional)
-              <textarea
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-              />
-            </label>
-            <button>Save feedback</button>
-          </form>
-        )}
-        {reporting && !wrong && (
-          <div
-            className="illus-inline-form"
-            role="group"
-            aria-label="Element feedback"
-          >
-            <h3>Which element is wrong?</h3>
-            <p className="illus-hint">
-              Tip: right-click an element in the diagram to report it directly.
-            </p>
-            <div className="illus-element-list">
-              {irElements(shownIr).map((el) => (
-                <button
-                  key={el.id}
-                  onClick={() => {
-                    setWrong({ irId: el.id, evidence: el.evidence })
-                    setNote('')
-                    setReporting(false)
-                  }}
-                >
-                  {el.label}
-                </button>
-              ))}
-            </div>
-            <button type="button" onClick={() => setReporting(false)}>
-              Cancel
-            </button>
-          </div>
-        )}
-        {wrong && (
-          <form
-            className="illus-inline-form"
-            aria-label="Element report"
-            onSubmit={(e) => {
-              e.preventDefault()
-              void updateRecord({
-                ...record,
-                elementReports: [
-                  ...(record.elementReports ?? []),
-                  {
-                    elementId: wrong.irId,
-                    evidence: wrong.evidence,
-                    note,
-                    createdAt: Date.now(),
-                  },
-                ],
-              }).then(() => {
-                setWrong(null)
-                pane.announcement = 'Element report saved.'
-              })
-            }}
-          >
-            <h3>This is wrong</h3>
-            <p>{wrong.evidence?.quote}</p>
-            <label>
-              What should change?
-              <textarea
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                required
-              />
-            </label>
-            <button>Save report</button>
-            <button type="button" onClick={() => setWrong(null)}>
-              Cancel
-            </button>
-          </form>
-        )}
-      </div>
-    </>
+          <button type="button" onClick={() => setReporting(false)}>
+            Cancel
+          </button>
+        </div>
+      )}
+      {wrong && (
+        <form
+          className="illus-inline-form"
+          aria-label="Element report"
+          onSubmit={(e) => {
+            e.preventDefault()
+            void updateRecord({
+              ...record,
+              elementReports: [
+                ...(record.elementReports ?? []),
+                {
+                  elementId: wrong.irId,
+                  evidence: wrong.evidence,
+                  note,
+                  createdAt: Date.now(),
+                },
+              ],
+            }).then(() => {
+              setWrong(null)
+              pane.announcement = 'Element report saved.'
+            })
+          }}
+        >
+          <h3>This is wrong</h3>
+          <p>{wrong.evidence?.quote}</p>
+          <label>
+            What should change?
+            <textarea
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              required
+            />
+          </label>
+          <button>Save report</button>
+          <button type="button" onClick={() => setWrong(null)}>
+            Cancel
+          </button>
+        </form>
+      )}
+    </div>
   )
 }

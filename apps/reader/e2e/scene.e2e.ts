@@ -100,7 +100,7 @@ test('sceneAnimations on: a graph is played by the scene player, steps follow th
   await expect(mark).toBeVisible()
 
   // The large view is the same DOM: the player survives, still on its step.
-  const record = pane.locator('.illus-record')
+  const record = pane.locator('.illus-pane-body')
   await pane.getByRole('button', { name: 'Open large view' }).click()
   await expect(record).toHaveAttribute('data-expanded', 'true')
   await expect(scene).toBeVisible()

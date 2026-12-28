@@ -7,11 +7,14 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { PaneContent } from './PaneContent'
+import type { PaneCommands } from './PaneContent'
 import { RecordView } from './RecordView'
 import {
   activeSections,
   getRepos,
   highlightEvidence,
+  requestVisual,
   savePreferences,
 } from './runtime'
 import { DEFAULT_PREFERENCES, pane } from './state'
@@ -61,7 +64,6 @@ vi.mock('./runtime', async () => {
   const { IR } = await import('@illus/core')
   return {
     activeSections: vi.fn(() => []),
-    enabledKinds: () => [],
     getRepos: vi.fn(async () => ({})),
     highlightEvidence: vi.fn(async () => {}),
     parsedVisual: (record: VisualRecord) => IR.safeParse(record.ir),
@@ -114,6 +116,7 @@ beforeEach(() => {
   pane.open = true
   vi.mocked(activeSections).mockReturnValue([])
   pane.items = []
+  pane.previews = {}
   pane.announcement = ''
 })
 afterEach(() => {
@@ -196,9 +199,43 @@ describe('per-diagram view mode', () => {
     ).toBeDefined()
   })
 
-  it('shows no toggle for a diagram without animation', () => {
+  it.each([
+    [make.graphIR(), 'node:client'],
+    [make.sequenceIR(), 'msg:m1'],
+    [make.stateIR(), 'edge:t1'],
+    [make.timelineIR(), 'item:a1'],
+  ] as const)(
+    'can play a static diagram using its own labels and evidence (%#)',
+    (ir, target) => {
+      flags({})
+      const record = make.visualRecord({
+        ir,
+        kind: ir.type,
+        animation: undefined,
+      })
+      render(<RecordView record={record} />)
+      expect(lastProps(Player).frames[1].highlights[target]).toBe('focus')
+      expect(mocks.visualProps.at(-1).actions.kinds).toEqual([
+        'graph',
+        'sequence',
+        'state',
+        'timeline',
+      ])
+      expect(record.animation).toBeUndefined()
+    },
+  )
+
+  it('shows no toggle for a chart without animation', () => {
     flags({ sceneAnimations: true })
-    render(<RecordView record={make.visualRecord({ animation: undefined })} />)
+    render(
+      <RecordView
+        record={make.visualRecord({
+          kind: 'chart',
+          ir: make.chartIR(),
+          animation: undefined,
+        })}
+      />,
+    )
     expect(screen.queryByRole('group', { name: 'Diagram view' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Animated' })).toBeNull()
     expect(screen.getByTestId('visual').getAttribute('data-frame')).toBe(
@@ -293,7 +330,15 @@ describe('which player the Illustrate pane mounts for an animated visual', () =>
     const { buildFrames: spy } = await import('@illus/core')
     // No animation: no frames at all.
     const { unmount } = render(
-      <RecordView record={make.visualRecord({ animation: undefined })} />,
+      <RecordView
+        record={make.visualRecord({
+          ir: make.graphIR({
+            nodes: make.graphIR().nodes.slice(0, 1),
+            edges: [],
+          }),
+          animation: undefined,
+        })}
+      />,
     )
     expect(calls(ScenePlayer)).toHaveLength(0)
     expect(calls(Player)).toHaveLength(0)
@@ -475,12 +520,78 @@ describe('the scene player gets stable ir, frames and renderScene', () => {
 })
 
 describe('the large view', () => {
+  function renderPane() {
+    pane.section = make.sectionNode()
+    pane.status = 'ready'
+    pane.items = [make.planItem()]
+    pane.selectedItem = pane.items[0]!.planItemId
+    pane.records = [make.visualRecord()]
+    pane.previews = {}
+    const content = () => (
+      <PaneContent
+        state={pane}
+        commands={{} as PaneCommands}
+        renderVisual={(record, controls) => (
+          <RecordView key={record.cacheKey} record={record} {...controls} />
+        )}
+      />
+    )
+    const view = render(content())
+    return { ...view, refresh: () => view.rerender(content()) }
+  }
+
+  it('keeps the dialog open from Draw as through planning, generation, preview and replacement', () => {
+    flags({})
+    const view = renderPane()
+    fireEvent.click(screen.getByText('Expand visual'))
+    const dialog = screen.getByRole('dialog')
+    mocks.visualProps.at(-1).actions.onKindOverride('sequence')
+    expect(requestVisual).toHaveBeenCalledWith({
+      kindOverride: 'sequence',
+      planItemId: pane.selectedItem,
+    })
+    pane.status = 'planning'
+    view.refresh()
+    expect(dialog.contains(screen.getByText('Planning the visual…'))).toBe(true)
+    pane.status = 'generating'
+    view.refresh()
+    expect(dialog.querySelector('[aria-busy]')).not.toBeNull()
+    pane.status = 'ready'
+    pane.records = []
+    const next = { ...sequence(), cacheKey: 'redrawn' }
+    pane.previews = { [pane.selectedItem]: { ...next, animation: undefined } }
+    view.refresh()
+    expect(dialog.contains(screen.getByTestId('visual'))).toBe(true)
+    expect(screen.queryByRole('button', { name: 'Animated' })).toBeNull()
+    pane.records = [next]
+    pane.previews = {}
+    view.refresh()
+    expect(screen.getByRole('dialog')).toBe(dialog)
+    expect(
+      screen.getByTestId('visual').getAttribute('data-expanded-prop'),
+    ).toBe('true')
+    expect(lastProps(Player).frames.length).toBeGreaterThan(1)
+  })
+
+  it('respects closing the large view while a redraw is pending', () => {
+    flags({})
+    const view = renderPane()
+    fireEvent.click(screen.getByText('Expand visual'))
+    pane.status = 'generating'
+    view.refresh()
+    fireEvent.click(screen.getByRole('button', { name: 'Close large view' }))
+    pane.status = 'ready'
+    pane.records = [sequence()]
+    view.refresh()
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
   it('keeps the same scene player (and its DOM) when the visual is expanded and collapsed', () => {
     flags({ animations: true, sceneAnimations: true })
-    const view = render(<RecordView record={make.visualRecord()} />)
+    const view = renderPane()
     const root = region()
     const before = lastProps(ScenePlayer)
-    const record = () => view.container.querySelector('.illus-record')!
+    const record = () => view.container.querySelector('.illus-pane-body')!
     expect(record().hasAttribute('data-expanded')).toBe(false)
     expect(
       screen.getByTestId('visual').getAttribute('data-expanded-prop'),

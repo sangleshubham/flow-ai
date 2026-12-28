@@ -4,9 +4,69 @@ import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import JSZip from 'jszip'
 
-import { signIn } from './env'
+import { E2E_ENV, signIn } from './env'
 
 const book = join(__dirname, '../../../fixtures/books/synthetic.epub')
+
+for (const width of [1440, 390]) {
+  test(`skip sign-in, import and read without illustrations at ${width}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 860 })
+    const requests: string[] = []
+    page.on('request', (r) => {
+      if (/\/api\/llm|\/auth\/chatgpt/.test(r.url())) requests.push(r.url())
+    })
+    await page.goto('/login?next=%2F_')
+    const chatgpt = page.getByRole('link', { name: 'Continue with ChatGPT' })
+    const offersChatGPT = !!process.env.ILLUS_TOKEN_ENC_KEY
+    if (offersChatGPT) await expect(chatgpt).toBeVisible()
+    await page.getByRole('button', { name: /Skip sign-in/ }).click()
+    await expect(page).toHaveURL(/\/$/)
+    await expect(
+      page.getByText(
+        offersChatGPT
+          ? 'Sign in with ChatGPT to enable illustrations.'
+          : 'Sign in to enable illustrations.',
+      ),
+    ).toBeVisible()
+    await page.locator('input[type=file]').setInputFiles(book)
+    await expect(page.locator('.featured-book')).toBeVisible()
+    await page.reload()
+    await page.locator('.featured-book').click()
+    await expect(
+      page.frameLocator('iframe').first().locator('body'),
+    ).toContainText('This synthetic book exists to test an EPUB indexer')
+    await page.keyboard.press('Alt+i')
+    await expect(page.locator('.illus-toggle, .illus-pane')).toHaveCount(0)
+    await page.getByRole('button', { name: 'Settings' }).click()
+    await expect(page.locator('.settings-page')).toBeVisible()
+    await expect(page.locator('.illus-settings')).toHaveCount(0)
+    expect(requests).toEqual([])
+    expect((await page.request.post('/api/llm', { data: {} })).status()).toBe(
+      401,
+    )
+    expect((await page.request.get('/api/llm/usage')).status()).toBe(401)
+
+    await page.getByRole('link', { name: /Sign in/ }).click()
+    await expect(page).toHaveURL(/\/login$/)
+    if (offersChatGPT)
+      await expect(chatgpt).toHaveAttribute(
+        'href',
+        '/auth/chatgpt/start?next=%2F',
+      )
+    if (width === 1440) {
+      // Both sign-in methods clear guest mode. Use the local one for replay.
+      await page.getByLabel('Password').fill(E2E_ENV.ILLUS_LOGIN_PASSWORD)
+      await page.getByRole('button', { name: 'Continue with password' }).click()
+      await page.locator('.featured-book').click()
+      await expect(
+        page.getByRole('button', { name: 'Open Illustrate' }),
+      ).toBeVisible()
+      await expect(page.locator('.guest-signin')).toHaveCount(0)
+    }
+  })
+}
 
 test('a live session resumes the library, with search, selection and flat covers', async ({
   page,

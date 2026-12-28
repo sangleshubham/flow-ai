@@ -38,7 +38,7 @@ describe('fast illustrations', () => {
     const record = reader.of('item-ready')[0]?.record
     expect(record?.validation.ok).toBe(true)
     expect(record?.animation?.steps.length).toBeGreaterThan(1)
-    expect(record?.models).toEqual({ planner: 'gpt-6.1-sol@medium' })
+    expect(record?.models).toEqual({ planner: 'gpt-6.2-sol@medium' })
     expect((await background).of('item-ready')[0]?.record).toEqual(record)
     const saved = await pipeline.cachedSection(id)
     expect(saved.status.state).toBe('cached')

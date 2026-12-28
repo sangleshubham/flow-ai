@@ -17,6 +17,7 @@ The reader is self-hosted and supports multiple ChatGPT accounts. Each visitor u
 | `ILLUS_ALLOWED_ACCOUNT_ID`                                                                   | owner mode / optional password | Allowed owner `sub`; in owner mode a saved claimed owner is used when empty. Open-mode ChatGPT sign-in ignores this restriction.                                          |
 | `ILLUS_ACCESS`                                                                               | optional                       | `open` (default) or `owner`; any other value is rejected.                                                                                                                 |
 | `ILLUS_ALLOWED_EMAILS`                                                                       | optional                       | Comma-separated exact emails or `@domain`s, trimmed and case-insensitive; requires verified email. Open mode only.                                                        |
+| `ILLUS_SIGNIN_NPX` | optional | Set to `true` to show the npm command after [publishing and verifying the helper](setup-chatgpt-signin.md#releasing-the-desktop-helper). Defaults to the direct download. |
 | `ILLUS_SOURCE_URL`                                                                           | optional                       | HTTP(S) source link shown on login; defaults to `https://github.com/sangleshubham/flow-ai`. Point it at the source of your deployed fork.                                 |
 | `ILLUS_SESSION_SECRET`                                                                       | always                         | At least 32 random characters: `openssl rand -base64 48`. Changing it signs every browser out.                                                                            |
 | `ILLUS_TOKEN_ENC_KEY`                                                                        | plan provider                  | 32-byte AES key, base64 or hex. Preserve it across upgrades and backups. Docker generates it if absent.                                                                   |
@@ -32,7 +33,8 @@ Keep these in a file that is never committed: `apps/reader/.env.local` for `pnpm
 
 ## How the gate works
 
-- Every page and API route needs the session cookie, except `/login`, `/auth/chatgpt/*` (with or without a locale prefix) and static files. Pages redirect to `/login`; APIs answer 401.
+- Visitors first see `/login`. **Skip sign-in and read** opens the library without an account. A browser-session cookie remembers that choice for `/` and `/_`, including localized versions. Guest reading is available even in owner mode. Anyone sharing a browser profile can access its local books and annotations.
+- Guests can return to sign-in from the header. Successful sign-in clears the guest preference. Model and usage APIs still require a signed session and return 401 to guests. Login endpoints and static assets remain public.
 - `/login` offers **Continue with ChatGPT** for local and remote readers when auth is configured. The optional password form appears only when a known owner and a password of at least 16 characters are configured; it signs in as that owner.
 - The session cookie is signed, `HttpOnly`, `SameSite=Lax`, valid for 30 days, and `Secure` when `ILLUS_PUBLIC_URL` is `https:`.
 - `/api/llm` has no local request-rate limit. Unauthenticated ChatGPT sign-in endpoints share a ten-per-minute bucket per IP; password login allows five attempts per minute globally. The reverse proxy should replace client IP headers.

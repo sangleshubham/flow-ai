@@ -1,0 +1,37 @@
+{
+  "key": "b200b84180df15908545ae90fd88b830d84a99dfa5bc24f72951cce0e0c2db83",
+  "source": "handwritten",
+  "role": "extractor.math",
+  "promptVersion": "1.1.0",
+  "model": "gpt-6.2-sol",
+  "effort": "low",
+  "schemaName": "MathIR",
+  "data": {
+    "type": "math",
+    "sourceBlockId": "9604b90977df58f0:2:chapter-2-math-and-figures/2-1-formulas:1#b1",
+    "terms": [
+      {
+        "symbol": "steps",
+        "meaning": "the number of steps of the search",
+        "evidence": {
+          "blockId": "9604b90977df58f0:2:chapter-2-math-and-figures/2-1-formulas:1#b0",
+          "quote": "The number of steps of the search in Listing 1.1 is bounded by the formula below."
+        }
+      },
+      {
+        "symbol": "n",
+        "meaning": "the number of items",
+        "evidence": {
+          "blockId": "9604b90977df58f0:2:chapter-2-math-and-figures/2-1-formulas:1#b2",
+          "quote": "Here n is the number of items."
+        }
+      }
+    ]
+  },
+  "usage": {
+    "input": 732,
+    "output": 200,
+    "cachedInput": 0
+  },
+  "note": "synthetic.epub: extractor.math for 2.1 Formulas id=\"p1\". Written from packages/illus-pipeline/test/fixtures/synthetic-calls.ts."
+}

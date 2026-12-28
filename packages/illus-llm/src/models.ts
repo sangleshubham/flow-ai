@@ -24,7 +24,7 @@ const RoleOverride = z.strictObject({
   /** Run the role on another tier. */
   tier: Tier.optional(),
   escalationTier: Tier.optional(),
-  /** Replace the tier's chain for this role, e.g. `[{ "model": "gpt-6-astra", "effort": "low" }]` for the critic. */
+  /** Replace the tier's chain for this role, e.g. `[{ "model": "gpt-6.3-astra", "effort": "low" }]` for the critic. */
   models: z.array(ModelEntry).min(1).optional(),
   effort: Effort.optional(),
 })
@@ -95,18 +95,17 @@ export const ModelsConfig = z
 export type ModelsConfig = z.infer<typeof ModelsConfig>
 
 /**
- * The default `ILLUS_MODELS_JSON`: spec §9 with per-role efforts. `fast` runs gpt-6-luna for the
- * high-volume concept pass (ADR 0058); `standard` and `deep` run gpt-6.1-sol (ADR 0046).
+ * ADR 0071 uses Sol for routine work and Astra for deep escalation. Keep the fast
+ * and standard tiers separate so deployments can tune background indexing independently.
  */
 export const DEFAULT_MODELS: ModelsConfig = {
   tiers: {
     // No fallback model: an unavailable primary fails the call rather than dropping to an older model.
-    fast: [{ model: 'gpt-6-luna' }],
-    standard: [{ model: 'gpt-6.1-sol' }],
-    deep: [{ model: 'gpt-6.1-sol', effort: 'high' }],
+    fast: [{ model: 'gpt-6.2-sol' }],
+    standard: [{ model: 'gpt-6.2-sol' }],
+    deep: [{ model: 'gpt-6.3-astra', effort: 'high' }],
   },
   efforts: {
-    // Luna at low scores far below gpt-6.1-sol at low; medium is the floor for concept extraction.
     indexer: 'medium',
     glossary: 'medium',
     'book-summary': 'medium',
@@ -128,6 +127,8 @@ export const DEFAULT_MODELS: ModelsConfig = {
   escalationEffort: { default: 'high', translator: 'high' },
   allowedEfforts: ['low', 'medium', 'high'],
   allowlist: [
+    'gpt-6.3-astra',
+    'gpt-6.2-sol',
     'gpt-6.1-sol',
     'gpt-6-astra',
     'gpt-6-sol',
@@ -179,7 +180,7 @@ export interface Route {
 
 /**
  * Tier → model chain with explicit efforts for a role. Escalated calls use the role's escalation tier
- * at the escalation effort; an entry's own `effort` (e.g. deep's `gpt-6.1-sol` at `high`) wins.
+ * at the escalation effort; an entry's own `effort` (e.g. deep's `gpt-6.3-astra` at `high`) wins.
  */
 export function resolveRoute(
   config: ModelsConfig,
