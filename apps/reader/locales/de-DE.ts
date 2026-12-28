@@ -40,6 +40,8 @@ export default {
   'typography.zoom': 'Zoom',
 
   'theme.title': 'Design',
+  'theme.dark_mode': 'Dunkler Modus',
+  'theme.light_mode': 'Heller Modus',
   'theme.source_color': 'Quellfarbe',
   'theme.background_color': 'Hintergrundfarbe',
 

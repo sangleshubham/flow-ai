@@ -40,6 +40,8 @@ export default {
   'typography.zoom': '缩放',
 
   'theme.title': '颜色主题',
+  'theme.dark_mode': '深色模式',
+  'theme.light_mode': '浅色模式',
   'theme.source_color': '源色',
   'theme.background_color': '背景色',
 

@@ -11,7 +11,6 @@ import {
   FiEdit3,
   FiImage,
   FiLogIn,
-  FiMoon,
   FiSearch,
   FiSettings,
   FiSun,
@@ -23,7 +22,6 @@ import {
   type Action,
   useAction,
   useBackground,
-  useColorScheme,
   useMobile,
   useTranslation,
 } from '../hooks'
@@ -31,6 +29,7 @@ import { GuestContext, useGuestPreference } from '../hooks/useGuest'
 import { reader, useReaderSnapshot } from '../models'
 
 import { FlowLogo } from './FlowLogo'
+import { ThemeSwitch } from './ThemeSwitch'
 import { SplitView, useSplitViewItem } from './base'
 import { Settings } from './pages'
 import { AnnotationView } from './viewlets/AnnotationView'
@@ -59,7 +58,6 @@ export const Layout: React.FC<React.PropsWithChildren> = ({ children }) => {
   const [toggleSlot, setToggleSlot] = useState<HTMLDivElement | null>(null)
   const { focusedTab, focusedBookTab } = useReaderSnapshot()
   const reading = !!focusedBookTab
-  const { dark, setScheme } = useColorScheme()
   const t = useTranslation()
   const [action, setAction] = useAction()
 
@@ -112,14 +110,7 @@ export const Layout: React.FC<React.PropsWithChildren> = ({ children }) => {
           </div>
         )}
         <div className="masthead-tools">
-          <button
-            className="tool"
-            aria-label={dark ? 'Light mode' : 'Dark mode'}
-            title={dark ? 'Light mode' : 'Dark mode'}
-            onClick={() => setScheme(dark ? 'light' : 'dark')}
-          >
-            {dark ? <FiSun /> : <FiMoon />}
-          </button>
+          <ThemeSwitch />
           {!focusedTab || reading ? (
             <button
               className="tool"
