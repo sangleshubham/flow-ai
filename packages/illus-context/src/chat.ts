@@ -194,3 +194,51 @@ export function verifyChatAnswer(
   }
   return verified
 }
+
+/** Missing replay fixture: rank verbatim sentence excerpts, never synthesize a claim. */
+export function replayChatCitations(
+  question: string,
+  passages: readonly ChatPassage[],
+): Quote[] {
+  const words = terms(question)
+  const overview =
+    /\bbook\b/i.test(question) &&
+    words.every((word) => OVERVIEW_WORDS.has(word))
+  const keywords = new Set(overview ? [] : words)
+  // Ties retain the search order. An overview has no keywords and takes one sample per passage.
+  const best = new Map<string, Quote>()
+  let highest = keywords.size ? 1 : 0
+  for (const { blockId, text } of passages) {
+    for (const sentence of text
+      .trim()
+      .split(/(?<=[.!?])\s+|(?<=[。！？])|\n+/u)) {
+      const tokens = Array.from(sentence.matchAll(/\S+/gu))
+      if (!tokens.length) continue
+      // Slide across long sentences, keeping the original punctuation and whitespace.
+      let score = -1
+      let quote = ''
+      for (let i = 0; i <= Math.max(0, tokens.length - 30); i++) {
+        const end = tokens[Math.min(i + 29, tokens.length - 1)]!
+        const window = sentence
+          .slice(tokens[i]!.index, end.index + end[0].length)
+          .slice(0, 500)
+          .trim()
+        const hits = terms(window).filter((word) => keywords.has(word)).length
+        if (hits > score) {
+          score = hits
+          quote = window
+        }
+        if (score === keywords.size) break
+      }
+      if (score < highest) continue
+      if (score > highest) {
+        best.clear()
+        highest = score
+      }
+      const key = quote.toLowerCase().replace(/\s+/g, ' ')
+      if (!best.has(key) && best.size < 3) best.set(key, { blockId, quote })
+      if (!keywords.size) break
+    }
+  }
+  return [...best.values()]
+}

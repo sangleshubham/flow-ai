@@ -1,7 +1,11 @@
 import { make } from '@illus/core/testing'
 import { describe, expect, test, vi } from 'vitest'
 
-import { selectChatPassages, verifyChatAnswer } from '../src/index.ts'
+import {
+  replayChatCitations,
+  selectChatPassages,
+  verifyChatAnswer,
+} from '../src/index.ts'
 
 const sections = [
   make.sectionNode({
@@ -209,5 +213,51 @@ describe('verifyChatAnswer', () => {
       verifyChatAnswer({ parts: [...parts, part] }, [passage]),
     ).toHaveLength(1)
     expect(verifyChatAnswer({ parts: [part] }, [])).toEqual([])
+  })
+})
+
+describe('replayChatCitations', () => {
+  const source = {
+    blockId: 'a0',
+    sectionId: 'a',
+    title: 'Introduction',
+    text: 'The leader sends heartbeats.',
+  }
+  test('ranks sentences within passages, dropping duplicates and unrelated neighbours', () => {
+    const quote =
+      'When a follower misses heartbeats it starts an election for a new term.'
+    const paragraph = {
+      ...source,
+      blockId: 'b0',
+      text:
+        'A replicated log. '.repeat(22) +
+        quote +
+        ' The leader sends heartbeats.',
+    }
+    expect(
+      replayChatCitations('What happens when a follower misses heartbeats?', [
+        source,
+        paragraph,
+        { ...paragraph, blockId: 'c0' },
+        { ...source, text: 'When a server starts, its clock resets.' },
+      ]),
+    ).toEqual([{ blockId: 'b0', quote }])
+  })
+  test('quotes at most 30 consecutive words including a late match in a long sentence', () => {
+    const text = 'The quick brown fox '.repeat(15) + 'jumps over the  moon.'
+    const [citation] = replayChatCitations('Where is the moon?', [
+      { ...source, text },
+    ])
+    expect(citation?.quote).toContain('the  moon.')
+    expect(citation!.quote.split(/\s+/).length).toBeLessThanOrEqual(30)
+    expect(text).toContain(citation!.quote)
+  })
+  test('keeps short quotes for general questions and returns no unrelated sources for a specific question', () => {
+    expect(replayChatCitations('Summarize this section', [source])).toEqual([
+      { blockId: source.blockId, quote: source.text },
+    ])
+    expect(
+      replayChatCitations('What is the subject of photosynthesis?', [source]),
+    ).toEqual([])
   })
 })

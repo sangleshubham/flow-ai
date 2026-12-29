@@ -51,3 +51,5 @@ Each returned part has at least one citation. A mismatched ID or non-verbatim qu
 ## Scripts
 
 - `pnpm lint` · `pnpm typecheck` · `pnpm test`
+
+For a missing replay fixture, `replayChatCitations(question, passages)` selects up to three distinct verbatim quotes with the strongest query overlap. Each quote is limited to 30 words. A request such as “Summarize this section” samples the retrieved text in order. The reader runs the resulting citations through `verifyChatAnswer`.
