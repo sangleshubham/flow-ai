@@ -1334,12 +1334,10 @@ export async function askBook(
   if (!navigator.onLine)
     throw new Error('Connect to the internet to ask a question.')
   signal.throwIfAborted()
-  const recent = history
-    .slice(-3)
-    .map(({ question, answer }) => ({
-      question: question.slice(0, 500),
-      answer: answer.slice(0, 900),
-    }))
+  const recent = history.slice(-3).map(({ question, answer }) => ({
+    question: question.slice(0, 500),
+    answer: answer.slice(0, 900),
+  }))
   const passages = selectChatPassages({
     question,
     history: recent,
