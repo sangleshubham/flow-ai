@@ -1,0 +1,23 @@
+{
+  "key": "b9e3511a6c30511c47eb805b9ff9d6459b4581c757a1a28e3d277cb48280cd19",
+  "source": "handwritten",
+  "role": "book-chat",
+  "promptVersion": "1.0.0",
+  "model": "gpt-6.2-sol",
+  "effort": "medium",
+  "schemaName": "BookChatAnswer",
+  "data": {
+    "parts": [
+      {
+        "text": "The follower starts an election for a new term.",
+        "citations": [
+          {
+            "blockId": "9604b90977df58f0:3:chapter-3-long-sections/3-1-an-oversized-section-without-subheadings-par:1#b0",
+            "quote": "When a follower misses heartbeats it starts an election for a new term."
+          }
+        ]
+      }
+    ]
+  },
+  "note": "Opening question in synthetic.epub: What happens when a follower misses heartbeats?"
+}
