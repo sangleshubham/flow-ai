@@ -25,3 +25,5 @@ export {
   renderSection,
   sectionPath,
 } from './format.ts'
+export { selectChatPassages, verifyChatAnswer } from './chat.ts'
+export type { ChatPassage, ChatCitation, VerifiedChatPart } from './chat.ts'

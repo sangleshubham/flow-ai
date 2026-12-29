@@ -32,6 +32,22 @@ const { prefix, body, usedBlockIds } = await packContext({
 })
 ```
 
+## Book chat
+
+Pass the active book’s blocks, sections and lexical index to `selectChatPassages` (ADR 0073). It searches all chapters, supplements direct hits with headings and neighbours, and uses the latest turn for follow-ups. Retrieval is lexical and can miss paraphrases. It returns at most twelve contiguous excerpts within 18,000 serialized characters. Illustration context keeps its reading-position limits.
+
+```ts
+import { selectChatPassages, verifyChatAnswer } from '@illus/context'
+
+const passages = selectChatPassages({
+  question, history, currentSectionId, blocks, sections, lexical,
+})
+// Use the same passages that were sent to the book-chat role.
+const parts = verifyChatAnswer(parsedAnswer, passages)
+```
+
+Each returned part has at least one citation. A mismatched ID or non-verbatim quote invalidates the entire part. Section names and IDs come from the supplied passages. An empty result means there is no verified answer. The caller handles the Zod schema check and the insufficient-evidence message.
+
 ## Scripts
 
 - `pnpm lint` · `pnpm typecheck` · `pnpm test`
