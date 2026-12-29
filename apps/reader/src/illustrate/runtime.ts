@@ -1419,7 +1419,7 @@ export async function showChatCitation(citation: ChatCitation) {
 }
 
 export async function highlightEvidence(
-  event: Pick<EvidenceEvent, 'label' | 'evidence'> | null,
+  event: EvidenceEvent | Pick<EvidenceEvent, 'label' | 'evidence'> | null,
   click = false,
   kind: 'evidence' | 'step' = 'evidence',
 ) {
