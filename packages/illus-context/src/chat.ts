@@ -27,6 +27,12 @@ const FILLER = new Set(
   ),
 )
 
+const OVERVIEW_WORDS = new Set(
+  'give provide overview main key central big idea ideas point points theme themes takeaway takeaways overall brief short whole entire'.split(
+    ' ',
+  ),
+)
+
 function terms(text: string): string[] {
   return [...new Set(text.toLowerCase().match(/[\p{L}\p{N}]+/gu))].filter(
     (word) => !FILLER.has(word),
@@ -57,17 +63,27 @@ export function selectChatPassages(input: ChatQuery): ChatPassage[] {
     sections.map((section) => [section.sectionId, section]),
   )
   const current = currentSectionId && bySection.get(currentSectionId)
-  const local = /\b(this (?:section|chapter|passage|page)|here)\b/i.test(
-    question,
-  )
-  const keywords = terms(question).slice(0, 32)
   const previous = history.at(-1)
+  const words = terms(question)
+  const overview =
+    /\bbook\b/i.test(question) &&
+    words.every((word) => OVERVIEW_WORDS.has(word))
+  const refersToThis =
+    !overview &&
+    /\bthis\b/i.test(question) &&
+    words.every((word) => word === 'mean')
+  const local =
+    /\b(this (?:section|chapter|passage|page)|here)\b/i.test(question) ||
+    (refersToThis && !previous)
+  const keywords = overview || refersToThis ? [] : words.slice(0, 32)
   if (
     previous &&
     !local &&
-    /\b(it|its|they|them|their|that|those|these|more|what about|how about|an example)\b|^\s*(why|how|and)\s*\??\s*$/i.test(
-      question,
-    )
+    !overview &&
+    (refersToThis ||
+      /\b(it|its|they|them|their|that|those|these|more|what about|how about|an example)\b|^\s*(why|how|and)\s*\??\s*$/i.test(
+        question,
+      ))
   ) {
     keywords.push(
       ...terms(previous.question).slice(0, 16),
@@ -97,12 +113,20 @@ export function selectChatPassages(input: ChatQuery): ChatPassage[] {
   }
   if (local && current)
     current.blockIds.slice(0, MAX_PASSAGES).forEach((id) => ids.add(id))
-  if (!keywords.length && /\bbook\b/i.test(question)) {
-    // Sample throughout the book instead of using only the opening pages.
-    const chapters = sections.filter((section) => section.blockIds.length)
-    const stride = Math.max(1, chapters.length / MAX_PASSAGES)
-    for (let i = 0; i < chapters.length; i += stride)
-      ids.add(chapters[Math.floor(i)]!.blockIds[0]!)
+  if (overview) {
+    // Include both ends of the book, skipping sections without quotable text.
+    const starts = sections.flatMap((section) => {
+      const id = section.blockIds.find((id) => byId.get(id)?.text.trim())
+      return id ? [id] : []
+    })
+    const count = Math.min(MAX_PASSAGES, starts.length)
+    const stride = (starts.length - 1) / Math.max(1, count - 1)
+    // Prioritize the endpoints in case the serialized size cap cuts the sample short.
+    if (count) {
+      ids.add(starts[0]!)
+      ids.add(starts[starts.length - 1]!)
+    }
+    for (let i = 1; i < count - 1; i++) ids.add(starts[Math.round(i * stride)]!)
   }
 
   for (const id of [...ids]) {
