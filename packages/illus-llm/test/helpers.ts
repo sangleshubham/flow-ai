@@ -43,6 +43,7 @@ export const SAMPLE: Record<SchemaName, () => unknown> = {
   IndexerOutput: () => make.indexerOutput(),
   GlossaryOutput: () => make.glossaryOutput(),
   BookSummary: () => make.bookSummary(),
+  BookChatAnswer: () => make.bookChatAnswer(),
   VisualPlan: () => make.visualPlan(),
   IllustratedPlan: () => ({ ...make.visualPlan(), diagram: make.graphSource() }),
   GraphSource: () => make.graphSource(),
