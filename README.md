@@ -65,7 +65,11 @@ Sign in, open an EPUB and choose **Ask book** next to **Illustrate**. Type a que
 
 Chat can use later chapters. It searches the open book locally and sends a limited set of passages, your question and recent conversation to the configured model in live mode. Flow checks that each quoted passage occurs in the supplied text. Check the source to judge the interpretation. If there is no supporting passage, chat says so. Chat history is temporary.
 
-For your own questions, use `ILLUS_LLM_MODE=live` and connect ChatGPT as described in [Start the reader](#start-the-reader). The default replay mode makes no live calls.
+For your own questions, use `ILLUS_LLM_MODE=live` and connect ChatGPT as described in [Start the reader](#start-the-reader). The default replay mode makes no live calls. It shows matching passages when no recorded answer exists.
+
+To try a complete answer in replay mode, open [the example EPUB](fixtures/books/synthetic.epub). Start a fresh chat and ask **What happens when a follower misses heartbeats?** Select source 1 to see the sentence highlighted in section 3.1.
+
+![A cited answer in Ask book and its highlighted sentence in the example EPUB](docs/images/ask-book.png)
 
 ### The Illustrate pane
 
