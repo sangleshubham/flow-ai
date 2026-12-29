@@ -6,7 +6,11 @@ import {
   withLayout,
 } from '@illus/concepts'
 import type { ConceptPass } from '@illus/concepts'
-import { selectChatPassages, verifyChatAnswer } from '@illus/context'
+import {
+  replayChatCitations,
+  selectChatPassages,
+  verifyChatAnswer,
+} from '@illus/context'
 import type {
   ChatCitation,
   LexicalSearch,
@@ -1374,15 +1378,7 @@ export async function askBook(
         error.message.startsWith('replay: no fixture for book-chat@')
       ) {
         // No canned answer for this question. Show actual source text, never a synthetic claim.
-        const citations = passages.slice(0, 3).map(({ blockId, text }) => ({
-          blockId,
-          quote:
-            text
-              .trim()
-              .slice(0, 300)
-              .match(/^(?:\S+\s*){1,30}/)?.[0]
-              .trim() ?? '',
-        }))
+        const citations = replayChatCitations(question, passages)
         return verifyChatAnswer(
           {
             parts: [
