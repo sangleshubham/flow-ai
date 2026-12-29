@@ -77,12 +77,56 @@ describe('selectChatPassages', () => {
         (p) => p.blockId,
       ),
     ).toEqual(['a0'])
-    expect(
-      selectChatPassages({
-        ...input,
-        question: 'What is this book about?',
-      }).map((p) => p.sectionId),
-    ).toContain('b')
+  })
+
+  test.each([
+    'What are the main ideas of this book?',
+    'Give me an overview of the book',
+    'What is this book about?',
+  ])('samples the beginning and end for "%s"', (question) => {
+    const sections = Array.from({ length: 25 }, (_, ordinal) =>
+      make.sectionNode({
+        ordinal,
+        sectionId: String(ordinal),
+        blockIds: ['block' + ordinal],
+      }),
+    )
+    const blocks = sections.map(({ sectionId }) =>
+      make.block({
+        sectionId,
+        blockId: 'block' + sectionId,
+        text: 'Chapter ' + sectionId + ' long paragraph'.repeat(200),
+      }),
+    )
+    const passages = selectChatPassages({
+      ...input,
+      question,
+      sections,
+      blocks,
+    })
+    expect(passages.map((p) => p.sectionId)).toEqual(
+      expect.arrayContaining(['0', '24']),
+    )
+  })
+
+  test.each(['What does this mean?', 'Summarize this'])(
+    'interprets "%s" using the previous topic or current section',
+    (question) => {
+      expect(
+        selectChatPassages({ ...input, question }).map((p) => p.blockId),
+      ).toEqual(['a0'])
+      const history = [{ question: 'What is a quorum?', answer: 'A majority.' }]
+      expect(
+        selectChatPassages({ ...input, question, history })[0]?.blockId,
+      ).toBe('b0')
+    },
+  )
+
+  test.each([
+    'What does this book say about photosynthesis?',
+    'What does this term photosynthesis mean?',
+  ])('does not substitute unrelated excerpts for "%s"', (question) => {
+    expect(selectChatPassages({ ...input, question })).toEqual([])
   })
 
   test('uses a prior topic for follow-ups but does not invent evidence for unrelated questions', () => {
