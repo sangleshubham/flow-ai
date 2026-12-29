@@ -221,3 +221,12 @@ Only Shubham can do these:
 - Gate: lint ✓ typecheck ✓ test ✓ (43/43, forced, on main) · e2e ✓ (reader 14 in T8's worktree, whose tree is identical to main; on main, the reader e2e web server could not build while `pnpm dev` held `apps/reader/.next`). No live model calls.
 - ADR 0045 (accepted) also records abort-on-cancel, which changes §15.
 - Follow-ups: no replay fixture covers a generated animator call (synthetic e2e pins `animations: false`). Saved preferences keep old `false` flags, so turn on Templates and Animations in Illustrate settings. Live check on a Replication chapter is still to do.
+
+## Ask book — 2026-12-29
+
+Four agents implemented [the plan](book-chat-plan.md). W0/W2 registered the model role and replay example, W3 implemented retrieval and quote checks, and two W9 agents built the panel and reader integration. The orchestrator merged `ws/chat-role`, `ws/chat-context`, `ws/chat-ui` and `ws/chat-runtime` in an isolated checkout based on `0d52cb5`. [ADR 0073](adr/0073-book-chat.md) records the book-wide scope and contracts v1.5. The `bookChat` flag defaults to enabled.
+
+- All 44 lint, typecheck and test tasks passed. Contract regeneration produced a clean diff. The production reader built and passed all 29 Playwright tests in replay mode.
+- On desktop and mobile, the example answer and an unrecorded rephrasing each opened the matching sentence in section 3.1. The browser regression also rejected an invented quote on a follow-up. No live models or private books were used.
+- Additional browser checks passed for indexing, animation, tracing and diagram measurement. The separate renderer visual suite lacks Linux references, as noted in CI. Its initial run had 29 missing images and one navigation error during screenshot setup. No baselines were changed.
+- Search uses the existing lexical index and can miss paraphrases. Matching the quotation confirms its location. The reader can check how well it supports the answer.
