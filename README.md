@@ -59,6 +59,14 @@ The original Flow is at [github.com/pacexy/flow](https://github.com/pacexy/flow)
 
 ## What Flow AI adds
 
+### Ask the book
+
+Sign in, open an EPUB and choose **Ask book** next to **Illustrate**. Type a question, then select a numbered source to read the supporting passage in the book. Try a follow-up like “Why does that matter?” or ask “Summarize this section.”
+
+Chat can use later chapters. It searches the open book locally and sends a limited set of passages, your question and recent conversation to the configured model in live mode. Flow checks that each quoted passage occurs in the supplied text. Check the source to judge the interpretation. If there is no supporting passage, chat says so. Chat history is temporary.
+
+For your own questions, use `ILLUS_LLM_MODE=live` and connect ChatGPT as described in [Start the reader](#start-the-reader). The default replay mode makes no live calls.
+
 ### The Illustrate pane
 
 A right-hand pane (toggle with **Alt+I**) that follows your reading position. When you stay on a section for a moment (2 seconds by default), it picks the right kind of visual for that section, or tells you why the section doesn't need one.
