@@ -1,11 +1,14 @@
-import React, { useEffect } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { FiMessageCircle } from 'react-icons/fi'
 import { RiMagicLine } from 'react-icons/ri'
 import { useSnapshot } from 'valtio'
 
 import { useSplitViewItem } from '../components/base'
 import { reader, useReaderSnapshot } from '../models'
 
+import { BookChat } from './BookChat'
+import type { Conversations } from './BookChat'
 import { BookRunBadge } from './BookRunPanel'
 import { PaneContent } from './PaneContent'
 import { RecordView } from './RecordView'
@@ -30,6 +33,7 @@ import {
   retryVisual,
   resumeBookRun,
   retryActivate,
+  setChatOpen,
   setPinned,
   startBookRun,
   stopBookRun,
@@ -64,6 +68,19 @@ export function IllustratePane({
   // is running (even with the pane closed). Opening and closing the pane over it only resets the
   // reader's own section work.
   const focusedBookId = r.focusedBookTab?.book.id
+  const [ask, setAsk] = useState(false)
+  const conversations = useRef<Conversations>(new Map())
+  const hasChat = s.preferences.flags.bookChat && !!focusedBookId
+  const chatting = s.open && ask && hasChat && s.bookRun.status !== 'confirm'
+  // Chat uses the same runtime without opting the reader into automatic illustrations.
+  useEffect(() => {
+    setChatOpen(chatting)
+    if (!chatting) setAsk(false)
+  }, [chatting])
+  const closePane = React.useCallback(() => {
+    if (chatting) pane.open = false
+    else togglePane()
+  }, [chatting])
   const keepAlive =
     s.open || (!!focusedBookId && s.runningBooks.includes(focusedBookId))
   useEffect(() => {
@@ -95,10 +112,10 @@ export function IllustratePane({
       if (!reader.focusedBookTab) return
       if (e.altKey && e.key.toLowerCase() === 'i') {
         e.preventDefault()
-        togglePane()
+        closePane()
       }
       if (e.key === 'Escape' && pane.open && !e.defaultPrevented) {
-        togglePane()
+        closePane()
       }
     }
     window.addEventListener('keydown', key)
@@ -122,7 +139,7 @@ export function IllustratePane({
       rendition?.off('rendered', attach)
       documents.forEach((doc) => doc.removeEventListener('keydown', key))
     }
-  }, [r.focusedBookTab?.rendition])
+  }, [r.focusedBookTab?.rendition, closePane])
   if (!r.focusedTab && !r.focusedBookTab) return null
   if (!s.open) {
     if (!r.focusedBookTab) return null
@@ -133,6 +150,20 @@ export function IllustratePane({
       : 'Open Illustrate'
     const toggle = (
       <div className="illus-rail">
+        {hasChat && (
+          <button
+            className="illus-toggle chat-toggle"
+            aria-label="Ask book"
+            title="Ask book"
+            onClick={() => {
+              setAsk(true)
+              pane.open = true
+            }}
+          >
+            <FiMessageCircle size={18} />
+            <span className="illus-toggle-label">Ask book</span>
+          </button>
+        )}
         <button
           className="illus-toggle"
           onClick={togglePane}
@@ -152,11 +183,36 @@ export function IllustratePane({
   return (
     <div className="illus-pane-slot" style={{ width: size }}>
       <PaneContent
-        key={s.bookId ?? 'preparing'}
+        key={focusedBookId ?? 'preparing'}
+        chat={
+          hasChat && focusedBookId
+            ? {
+                active: chatting,
+                select: setAsk,
+                content: (
+                  <BookChat
+                    conversations={conversations.current}
+                    bookId={focusedBookId}
+                    title={
+                      r.focusedBookTab?.book.metadata?.title ||
+                      r.focusedBookTab?.book.name ||
+                      'This book'
+                    }
+                    ready={s.chatReadyBookId === focusedBookId}
+                    progress={s.progress}
+                    failure={
+                      s.bookRun.status === 'error' ? s.bookRun.message : ''
+                    }
+                    retry={() => void retryActivate()}
+                  />
+                ),
+              }
+            : undefined
+        }
         state={s}
         sections={activeSections()}
         commands={{
-          close: togglePane,
+          close: closePane,
           pin: () => {
             void setPinned(!pane.pinned)
           },

@@ -3,6 +3,7 @@ import React from 'react'
 import type { ReactNode } from 'react'
 import {
   FiBookOpen,
+  FiMessageCircle,
   FiX,
   FiMousePointer,
   FiChevronDown,
@@ -39,19 +40,14 @@ export interface PaneContentProps {
   state: PaneState
   commands: PaneCommands
   sections?: readonly SectionNode[]
+  chat?: { active: boolean; select(open: boolean): void; content: ReactNode }
   renderVisual(
     record: VisualRecord,
     controls: { expanded: boolean; onExpand(): void },
   ): ReactNode
 }
 
-/** Presentational state table; runtime effects stay outside component tests and SSR. */
-export function PaneContent({
-  state: s,
-  commands: c,
-  sections,
-  renderVisual,
-}: PaneContentProps) {
+function visualState(s: PaneState) {
   // A stored record wins; a preview (ADR 0054) fills in while its item finishes.
   const record =
     s.records.find((r) => r.planItemId === s.selectedItem) ??
@@ -69,20 +65,34 @@ export function PaneContent({
   const alreadyVisible = showVisual
     ? record?.animation?.steps.some((step) => step.narration === s.announcement)
     : s.announcement === s.reason || s.announcement === s.message
+  return { record, previewing, caption, blocked, showVisual, alreadyVisible }
+}
+
+/** Presentational state table; runtime effects stay outside component tests and SSR. */
+export function PaneContent({
+  state: s,
+  commands: c,
+  sections,
+  chat,
+  renderVisual,
+}: PaneContentProps) {
+  const { record, previewing, caption, blocked, showVisual, alreadyVisible } =
+    visualState(s)
   const path = s.section?.headingPath ?? []
   const hasBook = !!s.bookId && s.preferences.flags.wholeBook
   const [bookView, setBookView] = React.useState(s.bookRun.status === 'confirm')
   React.useEffect(() => {
     if (s.bookRun.status === 'confirm') setBookView(true)
   }, [s.bookRun.status])
-  const whole = hasBook && bookView
+  const asking = chat?.active === true
+  const whole = hasBook && bookView && !asking
   // A redraw replaces the cache key and unmounts RecordView while it runs. Keep the
   // dialog on the section instead so the busy state and replacement share one surface.
   const [expanded, setExpanded] = React.useState(false)
   const panel = React.useRef<HTMLDivElement>(null)
   React.useEffect(() => {
     setExpanded(false)
-  }, [s.section?.sectionId, whole])
+  }, [s.section?.sectionId, whole, asking])
   React.useEffect(() => {
     if (!expanded) return
     const escape = (e: KeyboardEvent) => {
@@ -107,25 +117,38 @@ export function PaneContent({
       data-state={s.status}
     >
       <header className="illus-pane-header">
-        <div
-          className="illus-switch"
-          role="group"
-          aria-label="Illustration views"
-        >
-          <button aria-pressed={!whole} onClick={() => setBookView(false)}>
+        <div className="illus-switch" role="group" aria-label="Reader views">
+          <button
+            aria-pressed={!whole && !asking}
+            onClick={() => {
+              chat?.select(false)
+              setBookView(false)
+            }}
+          >
             <RiMagicLine /> Illustration
           </button>
           {hasBook && (
             <button
               aria-label="Whole book"
               aria-pressed={whole}
-              onClick={() => setBookView(true)}
+              onClick={() => {
+                chat?.select(false)
+                setBookView(true)
+              }}
             >
               <FiBookOpen /> Whole book <BookRunBadge bookRun={s.bookRun} />
             </button>
           )}
+          {chat && (
+            <button
+              aria-pressed={chat.active}
+              onClick={() => chat.select(true)}
+            >
+              <FiMessageCircle /> Ask book
+            </button>
+          )}
         </div>
-        {!whole && (
+        {!whole && !asking && (
           <button
             onClick={c.pin}
             aria-label={pinLabel}
@@ -137,13 +160,15 @@ export function PaneContent({
         )}
         <button
           onClick={c.close}
-          aria-label="Close Illustrate"
-          title="Close Illustrate (Alt+I)"
+          aria-label={asking ? 'Close chat' : 'Close Illustrate'}
+          title={asking ? 'Close chat' : 'Close Illustrate (Alt+I)'}
         >
           <FiX />
         </button>
       </header>
-      {whole ? (
+      {asking ? (
+        chat.content
+      ) : whole ? (
         <BookRunPanel
           state={s}
           defaultExpanded
