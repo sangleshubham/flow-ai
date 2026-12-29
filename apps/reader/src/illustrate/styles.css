@@ -731,3 +731,204 @@
     display: none;
   }
 }
+
+/* Ask book shares the reader rail and the responsive illustration pane. */
+.illus-rail {
+  display: flex;
+  white-space: nowrap;
+}
+.illus-rail .chat-toggle {
+  background: var(--flow-tint);
+  color: var(--flow-deep);
+}
+.illus-rail .chat-toggle svg {
+  color: inherit;
+}
+@media (max-width: 1040px) {
+  .illus-rail .illus-toggle-label {
+    display: none;
+  }
+}
+@container (max-width: 440px) {
+  .illus-switch {
+    gap: 10px;
+  }
+  .illus-switch button {
+    gap: 4px;
+    font-size: 12px;
+  }
+  .illus-switch button svg {
+    display: none;
+  }
+}
+@container (max-width: 345px) {
+  .illus-switch .illus-run-badge {
+    display: none;
+  }
+}
+@container (max-width: 303px) {
+  .illus-switch {
+    gap: 7px;
+  }
+  .illus-pane-header > button {
+    width: 28px;
+  }
+}
+.book-chat {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow-wrap: anywhere;
+}
+.chat-book {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 18px 0;
+  min-height: 32px;
+  color: var(--flow-muted);
+  font-size: 13px;
+}
+.chat-book > span {
+  margin-right: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chat-book svg,
+.chat-source svg {
+  flex: none;
+}
+.chat-book button {
+  padding: 8px;
+  border-radius: 8px;
+}
+.chat-book button:hover {
+  color: var(--flow-deep);
+  background: var(--flow-tint);
+}
+.chat-log {
+  flex: 1;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0 18px 14px;
+  line-height: 1.6;
+}
+.chat-intro {
+  max-width: 340px;
+  margin: clamp(28px, 18vh, 220px) auto 0;
+  text-align: center;
+  color: var(--flow-muted);
+}
+.chat-intro h2 {
+  font: 540 28px/1.2 var(--flow-serif);
+  color: var(--flow-ink);
+  margin-bottom: 10px;
+  letter-spacing: -0.025em;
+}
+.chat-log article p {
+  white-space: pre-wrap;
+}
+.chat-question {
+  width: fit-content;
+  max-width: 90%;
+  margin: 24px 0 16px auto;
+  padding: 9px 14px;
+  background: var(--flow-surface);
+  border-radius: 16px 16px 4px;
+}
+.chat-part + .chat-part {
+  margin-top: 18px;
+}
+.chat-source {
+  display: block;
+  width: 100%;
+  text-align: left;
+  margin-top: 8px;
+  padding: 7px 10px;
+  border-left: 2px solid var(--flow-accent);
+  color: var(--flow-muted);
+}
+.chat-source:hover {
+  background: var(--flow-surface);
+}
+.chat-source > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--flow-deep);
+}
+.chat-source b {
+  font-variant-numeric: tabular-nums;
+  background: var(--flow-tint);
+  min-width: 21px;
+  text-align: center;
+  border-radius: 6px;
+}
+.chat-source q {
+  display: block;
+  margin-top: 6px;
+  font: 16px/1.35 var(--flow-serif);
+}
+.chat-notice {
+  color: var(--flow-muted);
+  font-size: 13px;
+  margin: 4px 18px;
+}
+.chat-notice button {
+  text-decoration: underline;
+}
+.chat-composer {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  border: 1px solid var(--flow-border);
+  border-radius: 16px;
+  margin: 10px 14px 16px;
+  padding: 10px;
+  box-shadow: 0 3px 12px #00000008;
+}
+.chat-composer:focus-within {
+  border-color: var(--flow-accent);
+}
+.illus-pane .chat-composer textarea {
+  resize: none;
+  border: 0;
+  min-height: 0;
+  padding: 4px;
+  outline: 0;
+  font: 16px/1.45 var(--flow-sans);
+}
+.chat-composer button {
+  flex: none;
+  border-radius: 50%;
+  background: var(--flow-ink);
+  color: var(--flow-paper);
+  padding: 10px;
+  font-size: 18px;
+}
+.chat-return {
+  display: none;
+}
+@media (max-width: 780px) {
+  #layout .illus-pane-slot:has(.book-chat[data-reading-source]) {
+    inset: auto 8px 66px auto;
+    height: auto;
+    width: auto !important;
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .illus-pane:has(.book-chat[data-reading-source]) .illus-pane-header,
+  .book-chat[data-reading-source] > :not(.chat-return) {
+    display: none;
+  }
+  .chat-return {
+    display: block;
+    padding: 10px 14px;
+    background: var(--flow-ink);
+    color: var(--flow-paper);
+  }
+}

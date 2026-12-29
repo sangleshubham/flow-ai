@@ -156,6 +156,7 @@ export function IllustrateSettings() {
                 critic: 'Visual quality review (uses plan requests)',
                 htmlFallback: 'Sandboxed HTML illustrations',
                 wholeBook: 'Whole-book illustration',
+                bookChat: 'Ask book with citations',
                 fastIllustrations:
                   'Fast illustrations (skip book indexing unless growing concept diagrams are on)',
               }[flag]
