@@ -17,7 +17,7 @@ import { CONTRACTS_VERSION, SCHEMAS } from '../src/index.ts'
 const PKG = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const ENTRY = join(PKG, 'src/index.ts')
 const OUT = resolve(PKG, '../../docs/contracts.md')
-const STATUS = process.env.CONTRACTS_STATUS ?? 'approved by Shubham'
+const STATUS = process.env.CONTRACTS_STATUS ?? 'implemented'
 
 /** Exported type aliases of the entry point, expanded to structural types, grouped by source file. */
 function expandedTypes(): string {
@@ -98,6 +98,29 @@ async function typedocReference(): Promise<string> {
 
 /** Contract history. Each amendment names its ADR; add the newest first. */
 const CHANGELOG = `## Changelog
+
+### v1.5 (2026-12-29, [ADR 0073](adr/0073-book-chat.md))
+
+- The \`bookChat\` flag enables the reader's Ask book panel. The \`book-chat\` role returns \`BookChatAnswer\`. Each answer part requires at least one citation. Empty parts indicate insufficient evidence.
+
+### v1.4 addendum (2026-10-16, [ADR 0050](adr/0050-scene-player-for-graph-animations.md))
+
+Additive; \`CONTRACTS_VERSION\` stays \`1.4.0\` and every v1.4 producer and consumer stays valid. No schema, \`Action\` or model-output change: \`AnimationIR\`, \`FrameState\` and every \`SchemaName\` are as before.
+
+- \`FlagName\` gains \`'sceneAnimations'\` (owner W6, **off by default**), so \`Flags\`, \`FlagOverrides\` and \`DEFAULT_FLAGS\` gain the key; settings stored earlier inherit \`false\`. It selects the graph scene player only when \`animations\` is also on, and it changes presentation only, so it is deliberately not part of the plan-key \`kinds\` (switching players reuses the cached plan and illustration).
+- \`withDerivedVisibility(ir, frame): FrameState\` derives what is actually drawn: an edge (state transition, class relation, ER relationship or sequence message) is hidden or removed together with either endpoint node, a graph group is hidden when all its member nodes are hidden, and tokens travelling on a hidden edge are dropped. It returns the same frame when nothing changes and never mutates precomputed frames.
+- Scene API for the graph scene player, DOM-free and pure: \`sceneOf(ir: GraphIR, frame): Scene\` (a complete scene that does not depend on earlier frames), \`cameraBox(scene, boxes, full, options?): SceneBox\` (fits the visible nodes and groups, or an explicit focus), and \`compileSceneTimeline(ir, frames, boxes, full): SceneTimeline\` (deterministic choreography at speed 1). Types: \`Scene\`, \`SceneBox\`, \`SceneStep\`, \`SceneTimeline\` and \`SceneTween\` (\`show\`, \`hide\`, \`fade\`, \`draw\`, \`tone\`, \`annotate\`, \`token\`, \`camera\`).
+- \`defaultStoryboard(ir: GraphIR, planItemId: string): AnimationIR | null\`: a deterministic reveal-in-flow-order animation for a validated graph, used when the animator fails; \`null\` for graphs with fewer than 3 nodes. Each step cites its first node's grounded evidence, and callers validate it like any other animation.
+- GSAP 3.15.0 is a dependency of \`@illus/anim\` only, recorded in \`docs/dependencies.md\`; \`@illus/core\` gains no dependency.
+
+### v1.4 (2026-10-12, [ADR 0049](adr/0049-graph-diagram-language-and-icons.md))
+
+Additive; every v1.3 producer and consumer stays valid. The sections below were patched by hand for these types; regenerate with \`pnpm contracts\` and re-apply Prettier when convenient.
+
+- \`GraphNode\` and \`GraphGroup\` gain optional \`icon?: GraphIcon\` (a slug \`^[a-z0-9-]{1,40}$\`; unknown names are not a schema error, the renderer skips them) and \`color?: GraphColor\` (\`'blue' | 'green' | 'orange' | 'red' | 'purple' | 'gray'\`).
+- \`GRAPH_ICONS\` (icon name → description), \`GRAPH_ICON_NAMES\`, \`GraphIconName\` and \`isGraphIcon()\` are the icon catalog; \`@illus/render\` draws each name from the AWS Architecture Icons package.
+- New model-output schema \`GraphSource = { source: string }\` (1–8000 characters), the graph diagram language. \`SchemaName\` gains \`'GraphSource'\`; \`ROLES['extractor.graph'].schemas\` is \`['GraphSource', 'GraphIR']\`.
+- \`parseGraphSource(source, blocks): { ir: GraphIR | undefined; issues: ValidationIssue[] }\` (never throws; \`schema\`-layer issues with codes \`dsl-*\`) and \`printGraphSource(ir): string\` in compile; \`make.graphSource(ir?)\` in testing.
 
 ### v1.3 (2026-10-09, [ADR 0030](adr/0030-w0-wave3-contracts.md))
 

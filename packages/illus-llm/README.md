@@ -21,6 +21,8 @@ The typed model client (`llm.call(role, ctx, opts)`), and in `@illus/llm/server`
 | `outputSchema(name, { templateId?, templates? })`, `stripAddedNulls`                | Zod → strict-mode JSON Schema adapter, and the inverse null stripping.                                                                                                                                                                                                                                                                                                                           |
 | `LlmProvider`, `ProviderError`, `ProviderRequest` …                                 | Provider adapter types (`chatgpt-plan`, `openai-api-key`).                                                                                                                                                                                                                                                                                                                                       |
 
+The `book-chat` role accepts a JSON body with `question`, `history` and `passages` (see [the prompt](../../docs/prompts/book-chat.md)). It returns a `BookChatAnswer` on the standard tier with medium effort. Callers must verify the quotes against the supplied passages before displaying an answer.
+
 ## Public API: `@illus/llm/server` (Node only, imported by `apps/reader/src/server`)
 
 | Export                                                                         | What it does                                                                                                                                                                                                                                   |

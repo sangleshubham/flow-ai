@@ -33,6 +33,7 @@ const FACTORY_SCHEMAS: [keyof typeof make, string][] = [
   ['sectionNode', 'SectionNode'],
   ['crossRef', 'CrossRef'],
   ['bookSummary', 'BookSummary'],
+  ['bookChatAnswer', 'BookChatAnswer'],
   ['bookMeta', 'BookMeta'],
   ['sectionIndexOutput', 'SectionIndexOutput'],
   ['sectionIndex', 'SectionIndex'],
@@ -146,6 +147,26 @@ describe('role and schema registries', () => {
 describe('schema limits from the spec', () => {
   const longQuote = Array.from({ length: 31 }, (_, i) => `w${i}`).join(' ')
 
+  it('requires bounded, cited book answers or explicit abstention', () => {
+    expect(roleAllowsSchema('book-chat', 'BookChatAnswer')).toBe(true)
+    expect(roleAllowsSchema('book-chat', 'BookSummary')).toBe(false)
+    expect(core.BookChatAnswer.parse({ parts: [] })).toEqual({ parts: [] })
+    const citation = make.evidence()
+    const part = { text: 'The leader handles requests.', citations: [citation] }
+    for (const invalid of [
+      { ...part, text: '  ' },
+      { ...part, text: 'x'.repeat(1201) },
+      { ...part, citations: [] },
+      { ...part, citations: Array(5).fill(citation) },
+      { ...part, citations: [{ ...citation, blockId: ' ' }] },
+      { ...part, citations: [{ ...citation, quote: ' ' }] },
+      { ...part, citations: [{ ...citation, quote: longQuote }] },
+    ]) {
+      expect(core.BookChatAnswer.safeParse({ parts: [part, invalid] }).success).toBe(false)
+    }
+    expect(core.BookChatAnswer.safeParse({ parts: Array(9).fill(part) }).success).toBe(false)
+  })
+
   it('limits evidence quotes to 30 words', () => {
     expect(Evidence.safeParse({ blockId: 'b', quote: longQuote }).success).toBe(false)
     expect(Evidence.safeParse({ blockId: 'b', quote: longQuote.split(' ').slice(0, 30).join(' ') }).success).toBe(true)
@@ -223,8 +244,8 @@ describe('schema limits from the spec', () => {
 })
 
 describe('contracts amendments (ADR 0008, ADR 0030)', () => {
-  it('reports version 1.4.0', () => {
-    expect(core.CONTRACTS_VERSION).toBe('1.4.0')
+  it('reports version 1.5.0', () => {
+    expect(core.CONTRACTS_VERSION).toBe('1.5.0')
   })
 
   it('grounds quotes in code blocks whatever their whitespace (code text keeps its layout)', () => {

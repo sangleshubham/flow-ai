@@ -1,7 +1,7 @@
 // Role and schema registries plus the /api/llm wire contract (§9).
 import { z } from 'zod'
 
-import { ReasoningEffort } from './common.ts'
+import { maxWords, ReasoningEffort } from './common.ts'
 import type { Tier } from './common.ts'
 import { AnimationIR } from './animation.ts'
 import { BookSummary } from './book.ts'
@@ -24,11 +24,24 @@ import { TemplateId, VisualPlan } from './plan.ts'
 import { CriticReport } from './quality.ts'
 import { Translation } from './trace.ts'
 
+/** Book chat abstains with an empty parts array. The reader verifies each quote against the supplied passages. */
+export const BookChatAnswer = z.object({
+  parts: z.array(z.object({
+    text: z.string().trim().min(1).max(1200),
+    citations: z.array(z.object({
+      blockId: z.string().trim().min(1).max(512),
+      quote: maxWords(30).trim().min(1).max(500),
+    })).min(1).max(4),
+  })).max(8),
+})
+export type BookChatAnswer = z.infer<typeof BookChatAnswer>
+
 /** Every model output schema, by name. The gateway resolves `schemaName` through this map (§9). */
 export const SCHEMAS = {
   IndexerOutput,
   GlossaryOutput,
   BookSummary,
+  BookChatAnswer,
   VisualPlan,
   // Transient planner output. Only the plain VisualPlan enters the plan store.
   IllustratedPlan: VisualPlan.safeExtend({
@@ -58,6 +71,7 @@ export const SchemaName = z.enum([
   'IndexerOutput',
   'GlossaryOutput',
   'BookSummary',
+  'BookChatAnswer',
   'VisualPlan',
   'IllustratedPlan',
   'GraphSource',
@@ -85,6 +99,7 @@ export const RoleName = z.enum([
   'indexer',
   'glossary',
   'book-summary',
+  'book-chat',
   'planner',
   'extractor.graph',
   'extractor.mermaid',
@@ -146,6 +161,7 @@ export const ROLES = checkRoles({
     effort: 'medium',
     schemas: ['BookSummary'],
   },
+  'book-chat': { tier: 'standard', effort: 'medium', schemas: ['BookChatAnswer'] },
   planner: {
     tier: 'standard',
     escalationTier: 'deep',

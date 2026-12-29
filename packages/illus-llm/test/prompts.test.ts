@@ -1,9 +1,18 @@
+import { readFileSync } from 'node:fs'
+
 import { describe, expect, it } from 'vitest'
 
 import { createPromptRegistry, parsePromptFile } from '../src/index.ts'
 import { promptText } from './helpers.ts'
 
 describe('prompt registry', () => {
+  it('loads the book chat prompt with its structured answer schema', () => {
+    const file = readFileSync(new URL('../../../docs/prompts/book-chat.md', import.meta.url), 'utf8')
+    const prompt = createPromptRegistry({ 'book-chat.md': file }).get('book-chat')
+    expect(prompt.schemas).toEqual(['BookChatAnswer'])
+    expect(prompt.version).toBe('1.0.0')
+  })
+
   it('parses front matter, list schemas and the body sections', () => {
     const p = parsePromptFile(promptText('extractor.mermaid', '1.2.0'), 'extractor.mermaid')
     expect(p).toMatchObject({

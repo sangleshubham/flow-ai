@@ -107,7 +107,7 @@ describe('cache keys (§5)', () => {
 })
 
 describe('flags (§4)', () => {
-  it('defaults templates, animations, wholeBook and fastIllustrations on, the rest off', () => {
+  it('defaults templates, animations, wholeBook, bookChat and fastIllustrations on, the rest off', () => {
     expect(DEFAULT_FLAGS).toEqual({
       templates: true,
       animations: true,
@@ -118,9 +118,11 @@ describe('flags (§4)', () => {
       htmlFallback: false,
       wholeBook: true,
       fastIllustrations: true,
+      bookChat: true,
     })
     expect(Object.keys(DEFAULT_FLAGS).sort()).toEqual([
       'animations',
+      'bookChat',
       'conceptModels',
       'critic',
       'fastIllustrations',

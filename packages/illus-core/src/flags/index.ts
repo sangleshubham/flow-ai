@@ -12,6 +12,7 @@ export const FlagName = z.enum([
   'htmlFallback',
   'wholeBook',
   'fastIllustrations',
+  'bookChat',
 ])
 export type FlagName = z.infer<typeof FlagName>
 
@@ -28,6 +29,7 @@ export const FLAG_OWNERS: Readonly<Record<FlagName, string>> = {
   htmlFallback: 'W4',
   wholeBook: 'W9',
   fastIllustrations: 'W3',
+  bookChat: 'W9',
 }
 
 export const DEFAULT_FLAGS: Flags = {
@@ -40,6 +42,7 @@ export const DEFAULT_FLAGS: Flags = {
   htmlFallback: false,
   wholeBook: true,
   fastIllustrations: true,
+  bookChat: true,
 }
 
 /** Partial overrides as stored in the `settings` store under key `flags`; unknown keys are ignored. */

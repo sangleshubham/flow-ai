@@ -29,7 +29,7 @@ import {
   TemplateIR,
   TimelineIR,
 } from '../schemas/ir.ts'
-import { LlmRequest, LlmResponse } from '../schemas/llm.ts'
+import { BookChatAnswer, LlmRequest, LlmResponse } from '../schemas/llm.ts'
 import { PlanItem, PlanRecord, VisualPlan } from '../schemas/plan.ts'
 import { ThemeTokens } from '../schemas/ports.ts'
 import { CriticReport, ValidationReport } from '../schemas/quality.ts'
@@ -117,6 +117,11 @@ export const make = {
     BookSummary.parse({
       summary: 'A short example book about how servers keep a replicated log consistent.',
       conventions: ['Code listings are in Go.'],
+      ...o,
+    }),
+  bookChatAnswer: (o: Partial<BookChatAnswer> = {}) =>
+    BookChatAnswer.parse({
+      parts: [{ text: 'The leader handles client requests.', citations: [Q.request] }],
       ...o,
     }),
   bookMeta: (o: Partial<BookMeta> = {}) =>
