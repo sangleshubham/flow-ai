@@ -6,11 +6,24 @@ import {
   withLayout,
 } from '@illus/concepts'
 import type { ConceptPass } from '@illus/concepts'
-import { IR, makeBookId, resolveFlags, validateAnimation } from '@illus/core'
+import { selectChatPassages, verifyChatAnswer } from '@illus/context'
+import type {
+  ChatCitation,
+  LexicalSearch,
+  VerifiedChatPart,
+} from '@illus/context'
+import {
+  IR,
+  LlmError,
+  makeBookId,
+  resolveFlags,
+  validateAnimation,
+} from '@illus/core'
 import type {
   Block,
   CrossRef,
   IllusRepos,
+  LlmCall,
   LayoutGraphResult,
   ReaderLocation,
   SectionNode,
@@ -98,6 +111,8 @@ const prompts = createPromptRegistry(PROMPT_FILES)
 let active: {
   bridge: ManagedReaderBridge
   pipeline: Pipeline
+  lexical: LexicalSearch
+  llm: LlmCall
   concepts: ConceptPass
   sections: SectionNode[]
   blocks: Block[]
@@ -265,7 +280,23 @@ export async function refreshUsage() {
     /* Offline cached reading remains available. */
   }
 }
+let chatOpen = false
+let chatRequest: AbortController | undefined
+
+/** Hold the current reading location without spending illustration requests on source clicks. */
+export function setChatOpen(open: boolean) {
+  if (chatOpen === open) return
+  chatOpen = open
+  if (open) paneClosed()
+  else {
+    chatRequest?.abort()
+    if (pane.open) paneOpened()
+  }
+}
+
 export function deactivate() {
+  pane.chatReadyBookId = null
+  chatRequest?.abort()
   generation++
   activeTab = null
   activateFailed = false
@@ -426,6 +457,12 @@ export async function activate(tab: BookTabLike) {
       sections.map((s, i) => [s.sectionId, bySection[i]!]),
     )
     let lexical: ReturnType<typeof buildLexicalIndex> | undefined
+    const searchIndex: LexicalSearch = {
+      search(query, options) {
+        lexical ??= buildLexicalIndex(blocks, sections)
+        return lexical.search(query, options)
+      },
+    }
     const review = whenCritic(
       () => pane.preferences.flags.critic,
       (record, ctx) =>
@@ -471,12 +508,7 @@ export async function activate(tab: BookTabLike) {
       models: DEFAULT_MODELS,
       concepts,
       flags: () => pane.preferences.flags,
-      lexical: {
-        search(query, options) {
-          lexical ??= buildLexicalIndex(blocks, sections)
-          return lexical.search(query, options)
-        },
-      },
+      lexical: searchIndex,
       templates: templateRegistry,
       get review() {
         return pane.preferences.flags.critic ? review : undefined
@@ -504,6 +536,8 @@ export async function activate(tab: BookTabLike) {
     })
     active = {
       bridge,
+      llm,
+      lexical: searchIndex,
       pipeline,
       concepts,
       sections,
@@ -552,6 +586,7 @@ export async function activate(tab: BookTabLike) {
       }),
     )
     bridge.refreshLocation()
+    pane.chatReadyBookId = flowBookId
     await prepareOnce(own)
   } catch (e) {
     if (own === generation) activationFailed(e)
@@ -1017,6 +1052,7 @@ export function resumeBookRun() {
 async function onLocation(loc: ReaderLocation, own: number) {
   if (own !== generation || !active) return
   locationId = loc.sectionId
+  if (chatOpen) return
   // A click that turns to evidence re-publishes the section the reader is already on (the bridge
   // resets its de-duplication for every explicit navigation); re-running would reset the open plan item
   // and cancel the job in progress.
@@ -1052,7 +1088,12 @@ async function onLocation(loc: ReaderLocation, own: number) {
   }
   active.concepts.setOpenSection(pane.section.sectionId)
   const cachedPlan = await showCached()
-  if (own !== generation || pane.section?.sectionId !== loc.sectionId) return
+  if (
+    chatOpen ||
+    own !== generation ||
+    pane.section?.sectionId !== loc.sectionId
+  )
+    return
   if (
     !navigator.onLine ||
     (!pane.indexingApproved && !fastIllustrations(pane.preferences.flags))
@@ -1116,7 +1157,7 @@ export function retryVisual() {
 }
 export function requestVisual(opts: RequestOptions = {}) {
   dwell.cancel()
-  if (!active || !pane.section || !pane.open) return
+  if (chatOpen || !active || !pane.section || !pane.open) return
   if (!navigator.onLine) {
     void showCached().then(() => {
       pane.status = 'offline'
@@ -1273,8 +1314,112 @@ export async function saveConceptLayout(
     if (model) await repos.conceptModels.put(withLayout(model, layout))
   })
 }
+/** ADR 0073. Only selected text from this runtime can ground a response. */
+export async function askBook(
+  question: string,
+  history: readonly { question: string; answer: string }[],
+  signal: AbortSignal,
+): Promise<VerifiedChatPart[]> {
+  const runtime = active
+  if (
+    !chatOpen ||
+    !pane.preferences.flags.bookChat ||
+    !runtime ||
+    pane.chatReadyBookId !== runtime.flowBookId
+  )
+    throw new Error('Wait for the book to finish indexing.')
+  question = question.trim()
+  if (!question || question.length > 1000)
+    throw new Error('Enter a question of up to 1,000 characters.')
+  if (!navigator.onLine)
+    throw new Error('Connect to the internet to ask a question.')
+  signal.throwIfAborted()
+  const recent = history
+    .slice(-3)
+    .map(({ question, answer }) => ({
+      question: question.slice(0, 500),
+      answer: answer.slice(0, 900),
+    }))
+  const passages = selectChatPassages({
+    question,
+    history: recent,
+    blocks: runtime.blocks,
+    sections: runtime.sections,
+    currentSectionId: locationId ?? undefined,
+    lexical: runtime.lexical,
+  })
+  if (!passages.length) return []
+  chatRequest?.abort()
+  const controller = new AbortController()
+  chatRequest = controller
+  const requestSignal = AbortSignal.any([signal, controller.signal])
+  try {
+    const result = await runtime.llm.call(
+      'book-chat',
+      {
+        prefix: '',
+        body: JSON.stringify({ question, history: recent, passages }),
+      },
+      { bookId: runtime.bookId, signal: requestSignal },
+    )
+    requestSignal.throwIfAborted()
+    return verifyChatAnswer(result.data, passages)
+  } catch (error) {
+    requestSignal.throwIfAborted()
+    if (error instanceof LlmError) {
+      if (error.code === 'auth' || error.code === 'signin-required')
+        throw new Error('Sign in with ChatGPT to ask a question.')
+      if (error.code === 'plan-limit')
+        throw new Error('Your usage limit has been reached. Try again later.')
+      if (
+        error.code === 'upstream' &&
+        error.message.startsWith('replay: no fixture for book-chat@')
+      ) {
+        // No canned answer for this question. Show actual source text, never a synthetic claim.
+        const citations = passages.slice(0, 3).map(({ blockId, text }) => ({
+          blockId,
+          quote:
+            text
+              .trim()
+              .slice(0, 300)
+              .match(/^(?:\S+\s*){1,30}/)?.[0]
+              .trim() ?? '',
+        }))
+        return verifyChatAnswer(
+          {
+            parts: [
+              {
+                text: 'Replay mode shows related passages. Switch to live mode for a generated answer.',
+                citations,
+              },
+            ],
+          },
+          passages,
+        )
+      }
+    }
+    throw new Error('Couldn’t get an answer from the book. Please try again.')
+  } finally {
+    if (chatRequest === controller) chatRequest = undefined
+    refreshUsageThrottled()
+  }
+}
+
+export async function showChatCitation(citation: ChatCitation) {
+  if (
+    !active?.blocks.some(
+      (b) =>
+        b.blockId === citation.blockId &&
+        b.sectionId === citation.sectionId &&
+        b.text.includes(citation.quote),
+    )
+  )
+    throw new Error('This source is unavailable in the open book.')
+  await highlightEvidence({ label: citation.title, evidence: citation }, true)
+}
+
 export async function highlightEvidence(
-  event: EvidenceEvent | null,
+  event: Pick<EvidenceEvent, 'label' | 'evidence'> | null,
   click = false,
   kind: 'evidence' | 'step' = 'evidence',
 ) {

@@ -345,6 +345,8 @@ export interface PaneState {
   pinned: boolean
   status: PaneStatus
   bookId: string | null
+  /** The focused Flow tab may send questions only after its EPUB index is ready. */
+  chatReadyBookId: string | null
   section: SectionNode | null
   items: PlanItem[]
   records: VisualRecord[]
@@ -391,6 +393,7 @@ export function createPaneState(): PaneState {
     pinned: false,
     status: 'idle',
     bookId: null,
+    chatReadyBookId: null,
     section: null,
     items: [],
     records: [],
