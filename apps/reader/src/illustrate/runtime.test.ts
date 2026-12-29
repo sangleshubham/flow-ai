@@ -1,3 +1,4 @@
+import { buildLexicalIndex } from '@illus/book-index'
 import { IR, makeBookId } from '@illus/core'
 import { make } from '@illus/core/testing'
 import { httpTransport } from '@illus/llm'
@@ -17,6 +18,9 @@ import type { Book } from '@flow/epubjs'
 import { bookRunText } from './PaneContent'
 import {
   activate,
+  askBook,
+  setChatOpen,
+  showChatCitation,
   cancelBookRunConfirm,
   confirmBookRun,
   deactivate,
@@ -171,7 +175,17 @@ const { files } = vi.hoisted(() => ({
   },
 }))
 vi.mock('../db', () => ({ db: { files } }))
-vi.mock('./prompt-files', () => ({ PROMPT_FILES: {} }))
+vi.mock('./prompt-files', async () => {
+  const { readFileSync } = await import('node:fs')
+  return {
+    PROMPT_FILES: {
+      'book-chat.md': readFileSync(
+        new URL('../../../../docs/prompts/book-chat.md', import.meta.url),
+        'utf8',
+      ),
+    },
+  }
+})
 
 const block = make.block()
 const event: EvidenceEvent = {
@@ -1422,5 +1436,117 @@ describe('prepareLater (ADR 0065 follow-ups to ADR 0064)', () => {
     expect(pane.bookRun).toMatchObject({ status: 'idle', total: 1 })
     // The book was not set up again.
     expect(vi.mocked(createPipeline).mock.calls.length).toBe(created)
+  })
+})
+
+describe('Ask book (ADR 0073)', () => {
+  const question = 'Who accepts client requests?'
+  const ask = () => askBook(question, [], new AbortController().signal)
+  const transport = vi.fn<ReturnType<typeof httpTransport>>()
+  beforeEach(async () => {
+    vi.stubGlobal('navigator', { storage: {}, onLine: true })
+    transport.mockReset()
+    vi.mocked(httpTransport).mockReturnValueOnce(transport)
+    vi.mocked(buildLexicalIndex).mockReturnValueOnce({
+      search: () => [
+        {
+          blockId: event.evidence.blockId,
+          sectionId: block.sectionId,
+          ordinal: 1,
+          score: 1,
+        },
+      ],
+    })
+    pane.open = true
+    setChatOpen(true)
+    await activate({
+      book: { id: 'test' },
+      epub: {} as Book,
+      rendition: {} as BridgeRendition,
+    })
+  })
+  afterEach(() => {
+    setChatOpen(false)
+  })
+
+  it('shares the index across turns and only displays passages that survive verification', async () => {
+    expect(pane.chatReadyBookId).toBe('test')
+    const blockId = event.evidence.blockId
+    const quote = 'The leader accepts client requests'
+    transport.mockResolvedValue({
+      ok: true,
+      data: {
+        parts: [
+          { text: 'The leader.', citations: [{ blockId, quote }] },
+          {
+            text: 'Unsupported',
+            citations: [{ blockId, quote: 'An invented quote' }],
+          },
+        ],
+      },
+      model: 'test',
+      effort: 'medium',
+      latencyMs: 0,
+      usage: { input: 1, output: 1, cachedInput: 0 },
+    })
+    const parts = await ask()
+    expect(parts).toMatchObject([
+      { text: 'The leader.', citations: [{ blockId, quote }] },
+    ])
+    await showChatCitation(parts[0]!.citations[0]!)
+    expect(bridge.highlight).toHaveBeenCalledWith('quote-cfi', 'evidence')
+    await askBook(
+      'Why?',
+      Array(10).fill({ question, answer: 'A'.repeat(2000) }),
+      new AbortController().signal,
+    )
+    expect(buildLexicalIndex).toHaveBeenCalledTimes(1)
+    const req = transport.mock.calls[1]![0]
+    expect(req.role).toBe('book-chat')
+    const history = JSON.parse(req.body).history
+    expect(history).toHaveLength(3)
+    expect(history[0].answer.length).toBeLessThan(2000)
+  })
+
+  it('gives local quotes on a missing replay fixture and hides server details on other errors', async () => {
+    transport.mockResolvedValueOnce({
+      ok: false,
+      code: 'upstream',
+      message: 'replay: no fixture for book-chat@1.0.0',
+    })
+    const parts = await ask()
+    expect(parts[0]?.text).toContain('Replay mode')
+    expect(block.text).toContain(parts[0]!.citations[0]!.quote)
+    transport.mockResolvedValueOnce({
+      ok: false,
+      code: 'upstream',
+      message: 'secret debug string',
+    })
+    await expect(ask()).rejects.toThrow(/try again/i)
+  })
+
+  it('aborts an in-flight request when a tab loses its runtime', async () => {
+    transport.mockImplementation(() => new Promise(() => {}))
+    const pending = ask()
+    const signal = transport.mock.calls[0]![1]
+    deactivate()
+    expect(pane.chatReadyBookId).toBeNull()
+    expect(signal?.aborted).toBe(true)
+    await expect(pending).rejects.toThrow()
+  })
+
+  it('pauses automatic illustrations until the reader leaves chat', async () => {
+    const pipeline = vi.mocked(createPipeline).mock.results.at(-1)!.value
+    const request = vi.spyOn(pipeline, 'requestSection')
+    const publish = (
+      bridge.onLocationChange.mock.calls as unknown as [(l: unknown) => void][]
+    )[0]![0]
+    publish({ sectionId: event.evidence.blockId.split('#')[0] })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    requestVisual()
+    expect(request).not.toHaveBeenCalled()
+    bridge.refreshLocation.mockClear()
+    setChatOpen(false)
+    expect(bridge.refreshLocation).toHaveBeenCalledOnce()
   })
 })
