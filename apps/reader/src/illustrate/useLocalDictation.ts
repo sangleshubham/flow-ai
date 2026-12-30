@@ -26,6 +26,17 @@ interface RecognitionConstructor {
 }
 
 function deviceSpeech() {
+  // Headless Chromium 153 advertises local speech, but available() crashes
+  // the renderer before a rejected promise can be handled. A desktop UA
+  // override can leave the shell identifiable only through client hints.
+  const { userAgentData } = navigator as Navigator & {
+    userAgentData?: { brands: { brand: string }[] }
+  }
+  if (
+    navigator.userAgent.includes('HeadlessChrome/') ||
+    userAgentData?.brands.some(({ brand }) => brand === 'HeadlessChrome')
+  )
+    return undefined
   const browser = window as Window & {
     SpeechRecognition?: RecognitionConstructor
     webkitSpeechRecognition?: RecognitionConstructor
