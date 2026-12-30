@@ -110,6 +110,7 @@ export const DEFAULT_MODELS: ModelsConfig = {
     glossary: 'medium',
     'book-summary': 'medium',
     'book-chat': 'medium',
+    'catch-me-up': 'medium',
     planner: 'medium',
     'extractor.graph': 'medium',
     'extractor.mermaid': 'medium',

@@ -99,6 +99,10 @@ async function typedocReference(): Promise<string> {
 /** Contract history. Each amendment names its ADR; add the newest first. */
 const CHANGELOG = `## Changelog
 
+### v1.6 (2026-12-29, [ADR 0074](adr/0074-catch-me-up.md))
+
+- The opt-in \`catchMeUp\` flag enables local reading memory. The \`catch-me-up\` role returns \`CatchMeUpAnswer\` with up to three cited points and one cited key idea. An empty list and null key idea indicate insufficient evidence.
+
 ### v1.5 (2026-12-29, [ADR 0073](adr/0073-book-chat.md))
 
 - The \`bookChat\` flag enables the reader's Ask book panel. The \`book-chat\` role returns \`BookChatAnswer\`. Each answer part requires at least one citation. Empty parts indicate insufficient evidence.

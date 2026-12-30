@@ -27,7 +27,9 @@ Deliberate simplifications: a definition is its block clipped to 150 tokens arou
 import { packContext } from '@illus/context'
 
 const { prefix, body, usedBlockIds } = await packContext({
-  role: 'planner', sectionId, budgetTokens: 12_000,
+  role: 'planner',
+  sectionId,
+  budgetTokens: 12_000,
   repo: { ...repos, lexical: buildLexicalIndex(blocks, sections) },
 })
 ```
@@ -40,7 +42,12 @@ Pass the active book’s blocks, sections and lexical index to `selectChatPassag
 import { selectChatPassages, verifyChatAnswer } from '@illus/context'
 
 const passages = selectChatPassages({
-  question, history, currentSectionId, blocks, sections, lexical,
+  question,
+  history,
+  currentSectionId,
+  blocks,
+  sections,
+  lexical,
 })
 // Use the same passages that were sent to the book-chat role.
 const parts = verifyChatAnswer(parsedAnswer, passages)
@@ -53,3 +60,32 @@ Each returned part has at least one citation. A mismatched ID or non-verbatim qu
 - `pnpm lint` · `pnpm typecheck` · `pnpm test`
 
 For a missing replay fixture, `replayChatCitations(question, passages)` selects up to three distinct verbatim quotes with the strongest query overlap. Each quote is limited to 30 words. A request such as “Summarize this section” samples the retrieved text in order. The reader runs the resulting citations through `verifyChatAnswer`.
+
+## Catch me up
+
+Supply the active edition’s indexed blocks in reading order, saved spans from oldest to newest, a point CFI cutoff and optional highlight range CFIs. The reader bridge supplies the mapper for exact DOM clipping. Unresolvable fragments and isolated single words are skipped. Skip the model call when no passages remain.
+
+```ts
+import {
+  buildRecapRequest,
+  selectRecapPassages,
+  verifyRecapAnswer,
+} from '@illus/context'
+
+const passages = selectRecapPassages({
+  blocks,
+  spans,
+  cutoff,
+  highlights,
+  mapper,
+})
+if (passages.length) {
+  const result = await llm.call('catch-me-up', buildRecapRequest(passages), {
+    bookId,
+    signal,
+  })
+  const { points, keyIdea } = verifyRecapAnswer(result.data, passages)
+}
+```
+
+The selector favors highlights, complete sentences and recent spans. The serialized body is limited to eight excerpts and 8,000 characters. Request aliases keep IDs containing heading text local and distinguish disjoint selections of the same paragraph. Each point and key idea must cite exact quotes from the corresponding excerpt. The caller can navigate using the returned local CFI range and quote. These checks establish provenance, but cannot guarantee that a paraphrase correctly represents its source.

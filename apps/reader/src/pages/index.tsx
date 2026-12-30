@@ -26,6 +26,10 @@ import {
   useTranslation,
 } from '../hooks'
 import { useGuest } from '../hooks/useGuest'
+import {
+  forgetReadingMemory,
+  useRecapEnabled,
+} from '../illustrate/readingMemory'
 import { reader, useReaderSnapshot } from '../models'
 import { pack } from '../sync'
 
@@ -208,6 +212,13 @@ const Library: React.FC = () => {
                           await db!.files.bulkDelete(ids)
                         },
                       )
+                      try {
+                        await forgetReadingMemory(ids)
+                      } catch {
+                        setError(
+                          'Books deleted. Could not clear their reading memory.',
+                        )
+                      }
                       toggleSelect()
                     }}
                   >
@@ -315,17 +326,21 @@ const Book: React.FC<BookProps> = ({
   const percent = Math.round((book.percentage ?? 0) * 100)
   const started = !!book.cfi || percent > 0
   const Container = featured ? 'section' : 'li'
+  const offerRecap = useRecapEnabled() && featured && started
+  async function open(recap = false) {
+    if (select) return toggle(book.id)
+    if (mobile) await router.push('/_')
+    reader.addTab(book)
+    if (recap && reader.focusedBookTab) reader.focusedBookTab.recapOpen = true
+  }
+  const Tile = offerRecap ? 'div' : 'button'
   return (
     <Container>
-      <button
+      <Tile
         className={featured ? 'shelf-book featured-book' : 'shelf-book'}
         title={book.name}
         aria-pressed={select ? selected : undefined}
-        onClick={async () => {
-          if (select) return toggle(book.id)
-          if (mobile) await router.push('/_')
-          reader.addTab(book)
-        }}
+        onClick={offerRecap ? undefined : () => void open()}
       >
         <span className="book-cover">
           <img src={cover ?? placeholder} alt="Cover" draggable={false} />
@@ -360,13 +375,24 @@ const Book: React.FC<BookProps> = ({
             </span>
           )}
         </span>
-        {featured && (
-          <span className="flow-button book-open">
-            {started && percent < 100 ? 'Continue reading' : 'Open book'}{' '}
-            <FiArrowRight size={17} />
-          </span>
+        {offerRecap ? (
+          <div className="book-open recap-actions">
+            <button className="flow-button" onClick={() => void open()}>
+              Continue reading <FiArrowRight size={17} />
+            </button>
+            <button className="recap-link" onClick={() => void open(true)}>
+              Catch me up
+            </button>
+          </div>
+        ) : (
+          featured && (
+            <span className="flow-button book-open">
+              {started && percent < 100 ? 'Continue reading' : 'Open book'}{' '}
+              <FiArrowRight size={17} />
+            </span>
+          )
         )}
-      </button>
+      </Tile>
     </Container>
   )
 }

@@ -7,6 +7,9 @@ import {
   FiTrash2,
 } from 'react-icons/fi'
 
+import { reader } from '../models'
+
+import { useReadingMemory } from './readingMemory'
 import { askBook, showChatCitation } from './runtime'
 
 type Answer = Awaited<ReturnType<typeof askBook>>
@@ -33,6 +36,7 @@ export function BookChat({
   failure,
   retry,
 }: Props) {
+  const memory = useReadingMemory(reader.focusedBookTab)
   const [turns, setTurns] = useState<Turn[]>(
     () => conversations.get(bookId) ?? [],
   )
@@ -176,6 +180,12 @@ export function BookChat({
                   })}
                 </div>
               ))}
+              {memory?.canSaveQuestion && (
+                <SaveQuestion
+                  key={memory.revision}
+                  save={() => memory.saveQuestion(question)}
+                />
+              )}
             </article>
           )
         })}
@@ -250,6 +260,39 @@ export function BookChat({
           </button>
         )}
       </form>
+    </div>
+  )
+}
+
+function SaveQuestion({ save }: { save(): Promise<boolean> }) {
+  const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>(
+    'idle',
+  )
+  return (
+    <div className="recap-save">
+      {status === 'saved' ? (
+        <span role="status">Question saved for recap.</span>
+      ) : (
+        <>
+          <button
+            className="recap-link"
+            disabled={status === 'saving'}
+            onClick={async () => {
+              setStatus('saving')
+              setStatus((await save()) ? 'saved' : 'error')
+            }}
+          >
+            Save question for recap
+          </button>
+          <p>
+            Keep up to three questions in this browser for your account. Answers
+            stay out of reading memory.
+          </p>
+          {status === 'error' && (
+            <p role="alert">Couldn’t save this question.</p>
+          )}
+        </>
+      )}
     </div>
   )
 }

@@ -31,3 +31,9 @@ export {
   verifyChatAnswer,
 } from './chat.ts'
 export type { ChatPassage, ChatCitation, VerifiedChatPart } from './chat.ts'
+export {
+  buildRecapRequest,
+  selectRecapPassages,
+  verifyRecapAnswer,
+} from './recap.ts'
+export type { RecapPassage, VerifiedRecapPart } from './recap.ts'

@@ -1,3 +1,4 @@
+import { selectionSpan } from '@illus/reader-bridge'
 import { Overlay } from '@literal-ui/core'
 import clsx from 'clsx'
 import { useCallback, useRef, useState } from 'react'
@@ -20,6 +21,7 @@ import {
   useTranslation,
   useTypography,
 } from '../hooks'
+import { useReadingMemory } from '../illustrate/readingMemory'
 import { BookTab } from '../models'
 import { isTouchScreen, scale } from '../platform'
 import { useSettings } from '../state'
@@ -124,6 +126,7 @@ const TextSelectionMenuRenderer: React.FC<TextSelectionMenuRendererProps> = ({
   text,
   hide,
 }) => {
+  const memory = useReadingMemory(tab)
   const setAction = useSetAction()
   const ref = useRef<HTMLInputElement>(null)
   const [width, setWidth] = useState(0)
@@ -252,6 +255,21 @@ const TextSelectionMenuRenderer: React.FC<TextSelectionMenuRendererProps> = ({
               />
             )}
           </div>
+        )}
+        {!annotate && memory?.status === 'ready' && (
+          <button
+            type="button"
+            className="text-primary hover:bg-surface-variant mb-2 w-full rounded px-2 py-2 text-sm font-medium"
+            onClick={() => {
+              const span = selectionSpan(range, (point) =>
+                tab.rangeToCfi(point),
+              )
+              void memory.mark(span, text)
+              hide()
+            }}
+          >
+            Read up to here
+          </button>
         )}
         <div className="space-y-2">
           {keys(typeMap).map((type) => (

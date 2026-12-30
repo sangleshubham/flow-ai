@@ -15,7 +15,7 @@ import { keys } from '@flow/reader/utils'
 import { Select, TextField, TextFieldProps } from '../Form'
 import { PaneViewProps, PaneView, Pane } from '../base'
 
-// Define an interface for the Font object
+const CUSTOM_FONT = '__custom_font__'
 
 enum TypographyScope {
   Book,
@@ -28,6 +28,7 @@ export const TypographyView: React.FC<PaneViewProps> = (props) => {
   const [scope, setScope] = useState(TypographyScope.Book)
   const t = useTranslation('typography')
 
+  const [customFont, setCustomFont] = useState(false)
   const [localFonts, setLocalFonts] = useState<string[]>()
 
   const { fontFamily, fontSize, fontWeight, lineHeight, zoom, spread } =
@@ -62,10 +63,7 @@ export const TypographyView: React.FC<PaneViewProps> = (props) => {
 
   const queryLocalFonts = useCallback(async () => {
     if (localFonts) return
-    if (!('queryLocalFonts' in window)) {
-      console.error('queryLocalFonts is not available')
-      return
-    }
+    if (!('queryLocalFonts' in window)) return
 
     try {
       const fonts = await window.queryLocalFonts()
@@ -75,6 +73,9 @@ export const TypographyView: React.FC<PaneViewProps> = (props) => {
       console.error('Error querying local fonts:', error)
     }
   }, [localFonts])
+
+  const fonts = localFonts ?? []
+  const manual = customFont || (!!fontFamily && !fonts.includes(fontFamily))
 
   return (
     <PaneView {...props}>
@@ -89,7 +90,10 @@ export const TypographyView: React.FC<PaneViewProps> = (props) => {
                   ? 'text-on-surface-variant'
                   : 'text-outline/60',
               )}
-              onClick={() => setScope(TypographyScope[scopeName])}
+              onClick={() => {
+                setCustomFont(false)
+                setScope(TypographyScope[scopeName])
+              }}
             >
               {t(`scope.${scopeName.toLowerCase()}`)}
             </button>
@@ -101,6 +105,7 @@ export const TypographyView: React.FC<PaneViewProps> = (props) => {
         key={`${scope}${focusedBookTab?.id}`}
       >
         <Select
+          className="typography-select"
           name={t('page_view')}
           value={spread ?? 'auto'}
           onChange={(e) => {
@@ -110,26 +115,38 @@ export const TypographyView: React.FC<PaneViewProps> = (props) => {
           <option value={'none'}>{t('page_view.single_page')}</option>
           <option value={'auto'}>{t('page_view.double_page')}</option>
         </Select>
-        <TextField
-          as="input"
+        <Select
+          className="typography-select"
           name={t('font_family')}
-          value={fontFamily}
-          placeholder="default"
-          // Tips: Datalist only appears on mouse click or keyboard input.
-          // Does not show when focused via Tab/focus() or triggered by click()
-          datalist={localFonts?.map((font) => (
+          value={manual ? CUSTOM_FONT : fontFamily || ''}
+          onFocus={queryLocalFonts}
+          onMouseEnter={queryLocalFonts}
+          onChange={(e) => {
+            const value = e.target.value
+            setCustomFont(value === CUSTOM_FONT)
+            if (value !== CUSTOM_FONT)
+              setTypography('fontFamily', value || undefined)
+          }}
+        >
+          <option value="">{t('default_font')}</option>
+          {fonts.map((font) => (
             <option key={font} value={font}>
               {font}
             </option>
           ))}
-          onFocus={queryLocalFonts}
-          // Preload fonts to ensure `localFonts` is available on first mouse click.
-          // Without preloading, datalist dropdown will be empty for the first mouse click.
-          onMouseEnter={queryLocalFonts}
-          onChange={(e) => {
-            setTypography('fontFamily', e.target.value)
-          }}
-        />
+          <option value={CUSTOM_FONT}>{t('custom_font')}…</option>
+        </Select>
+        {manual && (
+          <TextField
+            as="input"
+            name={t('custom_font')}
+            value={fontFamily ?? ''}
+            onChange={(e) => {
+              setCustomFont(true)
+              setTypography('fontFamily', e.target.value || undefined)
+            }}
+          />
+        )}
         <NumberField
           name={t('font_size')}
           min={14}

@@ -96,6 +96,8 @@ export class BookTab extends BaseTab {
   sections?: ISection[]
   results?: IMatch[]
   activeResultID?: string
+  recapOpen = false
+  onReadingIntent?: (intent: 'next' | 'reset') => void
   rendered = false
   renditionAttached = false
 
@@ -109,6 +111,7 @@ export class BookTab extends BaseTab {
   }
 
   display(target?: string, returnable = true) {
+    this.onReadingIntent?.('reset')
     // The Illustrate bridge treats this CFI as the section the reader chose (ADR 0053).
     if (target?.startsWith('epubcfi('))
       this.rendition?.emit('illus:navigate', target)
@@ -124,6 +127,7 @@ export class BookTab extends BaseTab {
     }
   }
   prev() {
+    this.onReadingIntent?.('reset')
     this.rendition?.prev()
     // avoid content flash
     if (this.container?.scrollLeft === 0 && !this.location?.atStart) {
@@ -131,6 +135,7 @@ export class BookTab extends BaseTab {
     }
   }
   next() {
+    this.onReadingIntent?.('next')
     this.rendition?.next()
   }
 

@@ -33,6 +33,8 @@ export default {
   'typography.page_view': 'Seitenansicht',
   'typography.page_view.single_page': 'Einzelseite',
   'typography.page_view.double_page': 'Doppelseite',
+  'typography.default_font': 'Standard',
+  'typography.custom_font': 'Eigene Schriftart',
   'typography.font_family': 'Schriftart',
   'typography.font_size': 'Schriftgröße',
   'typography.font_weight': 'Schriftstärke',

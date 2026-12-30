@@ -332,6 +332,50 @@ export function deactivate() {
   locationId = null
   shownSectionId = undefined
 }
+function readingOrder(
+  sections: readonly SectionNode[],
+  rows: readonly Block[],
+) {
+  const blocksById = new Map(rows.map((b) => [b.blockId, b]))
+  const bySection = sections.map((section) =>
+    section.blockIds
+      .map((id) => blocksById.get(id))
+      .filter(
+        (block): block is Block => block?.sectionId === section.sectionId,
+      ),
+  )
+  return { blocksById, bySection }
+}
+
+/** Read only the structural index. Recaps never activate Illustrate or start a concept pass. */
+export async function recapResources(
+  book: Book,
+  bookId: string,
+  signal: AbortSignal,
+) {
+  const repos = await getRepos()
+  signal.throwIfAborted()
+  if (active?.book === book && active.bookId === bookId)
+    return { blocks: active.blocks, llm: active.llm }
+
+  for await (const progress of indexBookStructure(book, repos, { bookId })) {
+    signal.throwIfAborted()
+    if (progress.phase === 'done') break
+  }
+  const [sections, rows] = await Promise.all([
+    repos.sections.listByBook(bookId),
+    repos.blocks.listByBook(bookId),
+  ])
+  return {
+    blocks: readingOrder(sections, rows).bySection.flat(),
+    llm: createLlmClient({
+      transport: httpTransport(),
+      prompts,
+      log: repos.llmLog,
+    }),
+  }
+}
+
 export async function activate(tab: BookTabLike) {
   if (
     activeTab &&
@@ -409,14 +453,7 @@ export async function activate(tab: BookTabLike) {
       repos.crossRefs.listByBook(bookId),
     ])
     const sectionsById = new Map(sections.map((s) => [s.sectionId, s]))
-    const blocksById = new Map(rows.map((b) => [b.blockId, b]))
-    const bySection = sections.map((section) =>
-      section.blockIds
-        .map((id) => blocksById.get(id))
-        .filter(
-          (block): block is Block => block?.sectionId === section.sectionId,
-        ),
-    )
+    const { blocksById, bySection } = readingOrder(sections, rows)
     const blocks = bySection.flat()
     const refsByBlock = new Map<string, CrossRef[]>()
     for (const ref of references) {

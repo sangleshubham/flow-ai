@@ -119,10 +119,12 @@ describe('flags (§4)', () => {
       wholeBook: true,
       fastIllustrations: true,
       bookChat: true,
+      catchMeUp: false,
     })
     expect(Object.keys(DEFAULT_FLAGS).sort()).toEqual([
       'animations',
       'bookChat',
+      'catchMeUp',
       'conceptModels',
       'critic',
       'fastIllustrations',
@@ -132,6 +134,8 @@ describe('flags (§4)', () => {
       'tracer',
       'wholeBook',
     ])
+    expect(FLAG_OWNERS.catchMeUp).toBe('W9')
+    expect(resolveFlags({ catchMeUp: true }).catchMeUp).toBe(true)
     expect(FLAG_OWNERS.wholeBook).toBe('W9')
   })
 

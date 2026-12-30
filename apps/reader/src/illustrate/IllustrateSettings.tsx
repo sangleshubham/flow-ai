@@ -157,6 +157,7 @@ export function IllustrateSettings() {
                 htmlFallback: 'Sandboxed HTML illustrations',
                 wholeBook: 'Whole-book illustration',
                 bookChat: 'Ask book with citations',
+                catchMeUp: 'Catch me up (save reading progress on this device)',
                 fastIllustrations:
                   'Fast illustrations (skip book indexing unless growing concept diagrams are on)',
               }[flag]

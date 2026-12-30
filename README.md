@@ -71,6 +71,20 @@ To try a complete answer in replay mode, open [the example EPUB](fixtures/books/
 
 ![A cited answer in Ask book and its highlighted sentence in the example EPUB](docs/images/ask-book.png)
 
+### Catch me up
+
+Sign in and enable **Catch me up** in **Settings → Illustrations → Features**. Select the passage you just finished and choose **Read up to here**. The end of the selection sets your stopping point, even if you selected backwards. Your normal bookmark stays separate.
+
+When you return, choose **Catch me up** to check the stopping point. Adjust it by marking another passage, or request a recap. Only excerpts up to your stopping point go into the recap request. Open a numbered source to check a claim, then choose **Back to my place**. Flow only generates a recap when you ask for one.
+
+In automatic mode, Flow estimates progress from deliberate forward page turns after at least five seconds on a page. It skips jumps and rapid turns. If you stopped halfway through a page or reached the last page, mark the passage yourself. A manual mark stays in effect until you change it or switch back to automatic.
+
+If ChatGPT sign-in identifies your account and you have a stopping point, **Save question for recap** in Ask book keeps up to three questions in this browser. Open **Show saved questions** to see questions for the saved passage. Recap requests exclude questions and chat answers. Use **Clear reading memory** to remove the book’s saved questions and reading history. Anyone with direct access to this browser’s storage may be able to read them.
+
+To try replay mode with a fresh copy of [the example EPUB](fixtures/books/synthetic.epub), go to section 3.1. Select the first three sentences of the first paragraph, from “A replicated log” through “still alive.” Mark that selection and request a recap. The next sentence about elections should stay out of the recap.
+
+![Catch me up showing a manual stopping point and three numbered sources in the example EPUB](docs/images/catch-me-up.png)
+
 ### The Illustrate pane
 
 A right-hand pane (toggle with **Alt+I**) that follows your reading position. When you stay on a section for a moment (2 seconds by default), it picks the right kind of visual for that section, or tells you why the section doesn't need one.
@@ -126,6 +140,7 @@ Some features are still in beta and are off by default. Turn them on in **Settin
 
 | Flag              | Default | Feature                                    |
 | ----------------- | ------- | ------------------------------------------ |
+| `catchMeUp`       | off     | Cited recap up to a stopping point         |
 | `templates`       | on      | Data-structure templates                   |
 | `animations`      | on      | Step animations                            |
 | `wholeBook`       | on      | Illustrate whole book                      |

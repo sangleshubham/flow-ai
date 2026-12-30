@@ -34,6 +34,7 @@ const FACTORY_SCHEMAS: [keyof typeof make, string][] = [
   ['crossRef', 'CrossRef'],
   ['bookSummary', 'BookSummary'],
   ['bookChatAnswer', 'BookChatAnswer'],
+  ['catchMeUpAnswer', 'CatchMeUpAnswer'],
   ['bookMeta', 'BookMeta'],
   ['sectionIndexOutput', 'SectionIndexOutput'],
   ['sectionIndex', 'SectionIndex'],
@@ -147,6 +148,29 @@ describe('role and schema registries', () => {
 describe('schema limits from the spec', () => {
   const longQuote = Array.from({ length: 31 }, (_, i) => `w${i}`).join(' ')
 
+  it('requires a cited key idea alongside one to three cited recap points or abstains', () => {
+    expect(roleAllowsSchema('catch-me-up', 'CatchMeUpAnswer')).toBe(true)
+    expect(roleAllowsSchema('catch-me-up', 'BookChatAnswer')).toBe(false)
+    const part = { text: 'A leader sends heartbeats.', citations: [{ blockId: 'r1', quote: 'sends heartbeats' }] }
+    const accepts = (points: unknown[], keyIdea: unknown) =>
+      core.CatchMeUpAnswer.safeParse({ points, keyIdea }).success
+    expect(accepts([], null)).toBe(true)
+    expect(accepts([part, part, part], part)).toBe(true)
+    expect(accepts([part], null)).toBe(false)
+    expect(accepts([], part)).toBe(false)
+    expect(accepts(Array(4).fill(part), part)).toBe(false)
+    for (const invalid of [
+      { ...part, text: ' ' },
+      { ...part, text: 'x'.repeat(501) },
+      { ...part, citations: [] },
+      { ...part, citations: [{ blockId: 'r1', quote: longQuote }] },
+      { ...part, citations: [{ blockId: ' ', quote: 'sends heartbeats' }] },
+    ]) {
+      expect(accepts([invalid], part)).toBe(false)
+      expect(accepts([part], invalid)).toBe(false)
+    }
+  })
+
   it('requires bounded, cited book answers or explicit abstention', () => {
     expect(roleAllowsSchema('book-chat', 'BookChatAnswer')).toBe(true)
     expect(roleAllowsSchema('book-chat', 'BookSummary')).toBe(false)
@@ -244,8 +268,8 @@ describe('schema limits from the spec', () => {
 })
 
 describe('contracts amendments (ADR 0008, ADR 0030)', () => {
-  it('reports version 1.5.0', () => {
-    expect(core.CONTRACTS_VERSION).toBe('1.5.0')
+  it('reports version 1.6.0', () => {
+    expect(core.CONTRACTS_VERSION).toBe('1.6.0')
   })
 
   it('grounds quotes in code blocks whatever their whitespace (code text keeps its layout)', () => {

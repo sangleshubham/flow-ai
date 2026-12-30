@@ -96,6 +96,26 @@ const req = (o: Partial<LlmRequest> = {}): LlmRequest =>
 const session = { sub: 'A' }
 
 describe('gateway steps 1–8', () => {
+  it('authenticates recaps and applies the medium effort and usage controls', async () => {
+    const s = scripted(() => ok({ points: [], keyIdea: null }))
+    const { gw, rows } = await setup(s)
+    const request = req({
+      role: 'catch-me-up',
+      schemaName: 'CatchMeUpAnswer',
+      prefix: '',
+      body: JSON.stringify({ excerpts: [{ blockId: 'r1', text: 'A' }] }),
+    })
+    expect((await gw.handle(request, { sub: null })).status).toBe(401)
+    expect(s.calls).toHaveLength(0)
+    expect((await gw.handle(request, session)).body).toMatchObject({
+      ok: true,
+      data: { points: [], keyIdea: null },
+      usage: USAGE,
+    })
+    expect(s.calls[0]).toMatchObject({ effort: 'medium', strict: true })
+    expect((await rows()).at(-1)).toMatchObject({ role: 'catch-me-up', effort: 'medium' })
+  })
+
   it('1: rejects requests without a session (auth)', async () => {
     const { gw } = await setup(scripted())
     expect(await gw.handle(req(), { sub: null })).toMatchObject({

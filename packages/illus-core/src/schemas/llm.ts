@@ -24,17 +24,28 @@ import { TemplateId, VisualPlan } from './plan.ts'
 import { CriticReport } from './quality.ts'
 import { Translation } from './trace.ts'
 
-/** Book chat abstains with an empty parts array. The reader verifies each quote against the supplied passages. */
-export const BookChatAnswer = z.object({
-  parts: z.array(z.object({
-    text: z.string().trim().min(1).max(1200),
-    citations: z.array(z.object({
-      blockId: z.string().trim().min(1).max(512),
-      quote: maxWords(30).trim().min(1).max(500),
-    })).min(1).max(4),
-  })).max(8),
+const CitedPart = z.object({
+  text: z.string().trim().min(1).max(1200),
+  citations: z.array(z.object({
+    blockId: z.string().trim().min(1).max(512),
+    quote: maxWords(30).trim().min(1).max(500),
+  })).min(1).max(4),
 })
+
+/** Book chat abstains with an empty parts array. The reader verifies each quote against the supplied passages. */
+export const BookChatAnswer = z.object({ parts: z.array(CitedPart).max(8) })
 export type BookChatAnswer = z.infer<typeof BookChatAnswer>
+
+const RecapPoint = CitedPart.extend({ text: z.string().trim().min(1).max(500) })
+
+/** Each point and the key idea cite clipped excerpts. Empty points with a null key idea signal insufficient evidence. */
+export const CatchMeUpAnswer = z.object({
+  points: z.array(RecapPoint).max(3),
+  keyIdea: RecapPoint.nullable(),
+}).refine(({ points, keyIdea }) => (points.length === 0) === (keyIdea === null), {
+  message: 'A recap needs both points and a key idea, or neither.',
+})
+export type CatchMeUpAnswer = z.infer<typeof CatchMeUpAnswer>
 
 /** Every model output schema, by name. The gateway resolves `schemaName` through this map (§9). */
 export const SCHEMAS = {
@@ -42,6 +53,7 @@ export const SCHEMAS = {
   GlossaryOutput,
   BookSummary,
   BookChatAnswer,
+  CatchMeUpAnswer,
   VisualPlan,
   // Transient planner output. Only the plain VisualPlan enters the plan store.
   IllustratedPlan: VisualPlan.safeExtend({
@@ -72,6 +84,7 @@ export const SchemaName = z.enum([
   'GlossaryOutput',
   'BookSummary',
   'BookChatAnswer',
+  'CatchMeUpAnswer',
   'VisualPlan',
   'IllustratedPlan',
   'GraphSource',
@@ -100,6 +113,7 @@ export const RoleName = z.enum([
   'glossary',
   'book-summary',
   'book-chat',
+  'catch-me-up',
   'planner',
   'extractor.graph',
   'extractor.mermaid',
@@ -162,6 +176,7 @@ export const ROLES = checkRoles({
     schemas: ['BookSummary'],
   },
   'book-chat': { tier: 'standard', effort: 'medium', schemas: ['BookChatAnswer'] },
+  'catch-me-up': { tier: 'standard', effort: 'medium', schemas: ['CatchMeUpAnswer'] },
   planner: {
     tier: 'standard',
     escalationTier: 'deep',

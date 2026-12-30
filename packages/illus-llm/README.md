@@ -23,6 +23,8 @@ The typed model client (`llm.call(role, ctx, opts)`), and in `@illus/llm/server`
 
 The `book-chat` role accepts a JSON body with `question`, `history` and `passages` (see [the prompt](../../docs/prompts/book-chat.md)). It returns a `BookChatAnswer` on the standard tier with medium effort. Callers must verify the quotes against the supplied passages before displaying an answer.
 
+The [`catch-me-up` role](../../docs/prompts/catch-me-up.md) takes an empty prefix and a JSON body containing only clipped, aliased excerpts. For example, `call('catch-me-up', { prefix: '', body: JSON.stringify({ excerpts }) }, { signal })` uses standard tier and medium effort by default. Verify citations in `CatchMeUpAnswer` against the exact excerpts sent. The replay example covers the first three sentences of section 3.1 in `synthetic.epub`, ending at “still alive.”
+
 ## Public API: `@illus/llm/server` (Node only, imported by `apps/reader/src/server`)
 
 | Export                                                                         | What it does                                                                                                                                                                                                                                   |

@@ -932,3 +932,145 @@
     color: var(--flow-paper);
   }
 }
+
+/* The recap floats over the page so opening it never changes pagination. */
+.book-pane:has(.recap) {
+  position: relative;
+}
+.recap {
+  flex: none;
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.recap-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 2px;
+  color: var(--flow-deep);
+  font-size: 14px;
+  font-weight: 600;
+}
+.recap-link:hover {
+  text-decoration: underline;
+}
+.recap-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  align-items: center;
+}
+.featured-book .recap-actions {
+  grid-column-end: -1;
+  width: auto;
+}
+.featured-book .recap-actions .flow-button {
+  transform: none;
+}
+.featured-book .recap-actions .flow-button::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.featured-book .recap-link {
+  position: relative;
+  padding: 12px;
+}
+.recap-panel,
+.recap-toast {
+  position: absolute;
+  right: 14px;
+  top: 50px;
+  width: min(420px, calc(100% - 28px));
+  max-height: calc(100% - 62px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+  padding: 20px;
+  border-radius: 16px;
+  border: 1px solid var(--flow-border);
+  background: var(--flow-paper);
+  color: var(--flow-ink);
+  box-shadow: 0 10px 36px #1710091f;
+  z-index: 30;
+  font: 400 15px/1.55 var(--flow-sans);
+}
+.recap-toast,
+.recap-panel header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.recap-toast {
+  font-size: 14px;
+  padding: 10px 16px;
+}
+.recap-toast button,
+.recap-panel header button {
+  padding: 10px;
+}
+.recap-panel h2 {
+  font: 520 28px/1.2 var(--flow-serif);
+}
+.recap-panel h3 {
+  font-weight: 650;
+  margin-top: 8px;
+}
+.recap-panel blockquote {
+  margin: 10px 0 16px;
+  border-left: 2px solid var(--flow-accent);
+  padding: 6px 12px;
+  background: var(--flow-surface);
+  font: 17px/1.45 var(--flow-serif);
+}
+.recap-panel ul {
+  list-style: disc;
+  padding-left: 18px;
+}
+.recap-panel li,
+.recap-panel p,
+.recap-save {
+  margin: 10px 0;
+}
+.recap-panel footer,
+.recap-mode,
+.recap-save {
+  color: var(--flow-muted);
+  font-size: 13px;
+}
+.recap-panel footer {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--flow-border);
+}
+.recap-cite {
+  margin-left: 5px;
+  min-width: 28px;
+  min-height: 28px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--flow-deep);
+  background: var(--flow-tint);
+}
+.recap-cite:hover {
+  background: var(--flow-deep);
+  color: var(--flow-paper);
+}
+@container (max-width: 540px) {
+  .recap > button[aria-expanded] span {
+    display: none;
+  }
+  .recap > button[aria-expanded] {
+    padding: 10px;
+    font-size: 17px;
+  }
+  .recap-panel,
+  .recap-toast {
+    top: 42px;
+  }
+}
