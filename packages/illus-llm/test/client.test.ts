@@ -120,6 +120,25 @@ describe('createLlmClient', () => {
     })
   })
 
+  it('keeps private answers out of debug logs and recording transports', async () => {
+    const repos = createMemoryRepos()
+    const fixtures = await memoryFixtures()
+    const transport = recordTransport({
+      fixtures,
+      models: DEFAULT_MODELS,
+      live: async () => ({
+        ok: true, data: make.teachFeedbackAnswer(), model: 'gpt-6.2-sol',
+        effort: 'medium', latencyMs: 10, usage: { input: 3, output: 4, cachedInput: 1 },
+      }),
+    })
+    const llm = createLlmClient({ transport, prompts, log: repos.llmLog, debugPrompts: () => true })
+    await llm.call('teach-feedback', { prefix: '', body: 'my private answer' })
+    const [row] = await repos.llmLog.list()
+    expect(row).toMatchObject({ role: 'teach-feedback', outcome: 'ok', inputTokens: 3 })
+    expect(row!.prompt).toBeUndefined()
+    expect(fixtures.all()).toEqual([])
+  })
+
   it('maps gateway errors to LlmError with retryAfterMs and issues', async () => {
     const transport: LlmTransport = async () => ({
       ok: false,

@@ -11,6 +11,8 @@ One Markdown file per role at `docs/prompts/<role>.md` (spec §9). Nothing else 
 | `book-summary` | `book-summary.md` | `BookSummary` | W3 |
 | `book-chat` | `book-chat.md` | `BookChatAnswer` | W2 |
 | `catch-me-up` | `catch-me-up.md` | `CatchMeUpAnswer` | W2 |
+| `teach-prompt` | `teach-prompt.md` | `TeachPromptAnswer` | W2 |
+| `teach-feedback` | `teach-feedback.md` | `TeachFeedbackAnswer` | W2 |
 | `explain-selection` | `explain-selection.md` | `ExplainSelectionAnswer` | W2 |
 | `planner` | `planner.md` | `VisualPlan` · `IllustratedPlan` ([fast mode](../adr/0067-fast-illustrations.md)) | W3 |
 | `extractor.graph` | `extractor.graph.md` | `GraphIR` | W3 |
