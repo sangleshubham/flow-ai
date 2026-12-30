@@ -40,6 +40,9 @@ test.beforeEach(async ({ page, context }) => {
   await button(page, 'Settings').click()
   const flag = page.getByRole('checkbox', { name: /^Teach it back/ })
   await expect(flag).not.toBeChecked()
+  for (const name of [/^Catch me up/, /^Explain this/]) {
+    await expect(page.getByRole('checkbox', { name })).not.toBeChecked()
+  }
   await flag.check()
   await page.locator('.back-library').click()
   await page
@@ -148,10 +151,19 @@ test('practice checks one section, returns from a source and reuses the question
 
 test('a fabricated reader quote yields no verdict, retaining the draft for review and retry', async ({
   page,
+  context,
 }) => {
   const requests = capture(page)
   await practiceSection(page)
   await answer(page).fill(revised)
+  await context.setOffline(true)
+  await page.waitForFunction(() => !navigator.onLine)
+  await button(page, 'Check my explanation').click()
+  await expect(page.getByRole('alert')).toContainText(/internet/)
+  await expect(answer(page)).toHaveValue(revised)
+  expect(requests).toHaveLength(1)
+  await context.setOffline(false)
+  await page.waitForFunction(() => navigator.onLine)
   await page.route(
     '**/api/llm',
     async (route) => {
@@ -162,7 +174,7 @@ test('a fabricated reader quote yields no verdict, retaining the draft for revie
     },
     { times: 1 },
   )
-  await button(page, 'Check my explanation').click()
+  await button(page, 'Retry').click()
   await expect(page.getByRole('alert')).toContainText(/verify/)
   await expect(page.getByText('What you got right')).toHaveCount(0)
   await expect(answer(page)).toHaveValue(revised)
@@ -206,6 +218,26 @@ test('dismissal and correcting the proposed section on a shared page spend no re
   expect(requests).toEqual([])
 })
 
+test('a guest sharing the browser cannot practice a section or a selection', async ({
+  page,
+  context,
+}) => {
+  const requests = capture(page)
+  await context.clearCookies()
+  await page.goto('/login')
+  await page.getByRole('button', { name: /Skip sign-in/ }).click()
+  await page.locator('.featured-book').click()
+  const paragraph = chapter(page).locator('p').first()
+  await expect(paragraph).toBeVisible()
+  await paragraph.evaluate((p) => {
+    window.getSelection()!.selectAllChildren(p)
+    p.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }))
+  })
+  await expect(button(page, 'Copy')).toBeVisible()
+  await expect(button(page, 'Teach it back')).toHaveCount(0)
+  expect(requests).toHaveLength(0)
+})
+
 test.describe('touch reader', () => {
   test.use({ hasTouch: true, colorScheme: 'dark' })
   test('a selected paragraph is the only context in a narrow, dark practice sheet', async ({
@@ -213,6 +245,7 @@ test.describe('touch reader', () => {
   }) => {
     const requests = capture(page)
     await page.setViewportSize({ width: 390, height: 844 })
+    await expect(page.locator('html')).toHaveClass(/\bdark\b/)
     await jump(page, 'ch03.xhtml')
     const paragraph = chapter(page).locator('#s3-1 + p')
     await expect(paragraph).toContainText(election)
