@@ -36,6 +36,8 @@ const FACTORY_SCHEMAS: [keyof typeof make, string][] = [
   ['bookChatAnswer', 'BookChatAnswer'],
   ['catchMeUpAnswer', 'CatchMeUpAnswer'],
   ['explainSelectionAnswer', 'ExplainSelectionAnswer'],
+  ['teachPromptAnswer', 'TeachPromptAnswer'],
+  ['teachFeedbackAnswer', 'TeachFeedbackAnswer'],
   ['bookMeta', 'BookMeta'],
   ['sectionIndexOutput', 'SectionIndexOutput'],
   ['sectionIndex', 'SectionIndex'],
@@ -148,6 +150,32 @@ describe('role and schema registries', () => {
 
 describe('schema limits from the spec', () => {
   const longQuote = Array.from({ length: 31 }, (_, i) => `w${i}`).join(' ')
+
+  it('requires a short question with unique cited ideas, or an explicit abstention', () => {
+    expect(roleAllowsSchema('teach-prompt', 'TeachPromptAnswer')).toBe(true)
+    expect(roleAllowsSchema('teach-prompt', 'TeachFeedbackAnswer')).toBe(false)
+    const prompt = make.teachPromptAnswer()
+    const idea = prompt.ideas[0]!
+    const accepts = (fields: object) => core.TeachPromptAnswer.safeParse({ ...prompt, ...fields }).success
+    expect(accepts({ ideas: [] })).toBe(false)
+    expect(accepts({ question: '', topic: '', ideas: [] })).toBe(true)
+    expect(accepts({ ideas: [idea, idea] })).toBe(false)
+    expect(accepts({ ideas: ['a', 'b', 'c', 'd'].map((id) => ({ ...idea, id })) })).toBe(false)
+    expect(accepts({ ideas: [{ ...idea, citation: { blockId: 't1', quote: longQuote } }] })).toBe(false)
+  })
+
+  it('requires distinct feedback IDs and a reader quote except for omissions', () => {
+    expect(roleAllowsSchema('teach-feedback', 'TeachFeedbackAnswer')).toBe(true)
+    const item = make.teachFeedbackAnswer().items[0]!
+    const accepts = (...items: object[]) => core.TeachFeedbackAnswer.safeParse({ items }).success
+    expect(accepts()).toBe(false)
+    expect(accepts(item, item)).toBe(false)
+    expect(accepts({ ...item, category: 'missing' })).toBe(false)
+    expect(accepts({ ...item, category: 'missing', answerSpan: null })).toBe(true)
+    expect(accepts({ ...item, category: 'contradicted', answerSpan: null })).toBe(false)
+    expect(accepts({ ...item, category: 'supported', citation: null })).toBe(false)
+    expect(accepts({ ...item, category: 'unclear', answerSpan: '   ' })).toBe(false)
+  })
 
   it('requires a cited explanation with generated details separated from the book', () => {
     expect(roleAllowsSchema('explain-selection', 'ExplainSelectionAnswer')).toBe(true)
@@ -289,8 +317,8 @@ describe('schema limits from the spec', () => {
 })
 
 describe('contracts amendments (ADR 0008, ADR 0030)', () => {
-  it('reports version 1.7.0', () => {
-    expect(core.CONTRACTS_VERSION).toBe('1.7.0')
+  it('reports version 1.8.0', () => {
+    expect(core.CONTRACTS_VERSION).toBe('1.8.0')
   })
 
   it('grounds quotes in code blocks whatever their whitespace (code text keeps its layout)', () => {

@@ -29,7 +29,7 @@ import {
   TemplateIR,
   TimelineIR,
 } from '../schemas/ir.ts'
-import { BookChatAnswer, CatchMeUpAnswer, ExplainSelectionAnswer, LlmRequest, LlmResponse } from '../schemas/llm.ts'
+import { BookChatAnswer, CatchMeUpAnswer, ExplainSelectionAnswer, TeachPromptAnswer, TeachFeedbackAnswer, LlmRequest, LlmResponse } from '../schemas/llm.ts'
 import { PlanItem, PlanRecord, VisualPlan } from '../schemas/plan.ts'
 import { ThemeTokens } from '../schemas/ports.ts'
 import { CriticReport, ValidationReport } from '../schemas/quality.ts'
@@ -137,6 +137,24 @@ export const make = {
       illustration: null,
       limitations: null,
       citations: [{ ...Q.request, blockId: 's1' }],
+      ...o,
+    }),
+  teachPromptAnswer: (o: Partial<TeachPromptAnswer> = {}) =>
+    TeachPromptAnswer.parse({
+      topic: 'Client requests',
+      question: 'Who handles client requests?',
+      ideas: [{ id: 'leader', idea: 'The leader handles requests.', citation: { ...Q.request, blockId: 't1' } }],
+      ...o,
+    }),
+  teachFeedbackAnswer: (o: Partial<TeachFeedbackAnswer> = {}) =>
+    TeachFeedbackAnswer.parse({
+      items: [{
+        ideaId: 'leader',
+        category: 'supported',
+        feedback: 'You identified the leader.',
+        answerSpan: 'The leader',
+        citation: { ...Q.request, blockId: 't1' },
+      }],
       ...o,
     }),
   bookMeta: (o: Partial<BookMeta> = {}) =>

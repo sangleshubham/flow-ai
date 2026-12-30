@@ -64,6 +64,40 @@ export const ExplainSelectionAnswer = z.object({
 })
 export type ExplainSelectionAnswer = z.infer<typeof ExplainSelectionAnswer>
 
+const TeachId = z.string().trim().min(1).max(32)
+const TeachCitation = CitedPart.shape.citations.element
+
+/** An empty question, topic and guide together indicate there is no teachable claim. */
+export const TeachPromptAnswer = z.object({
+  topic: z.string().trim().max(120),
+  question: z.string().trim().max(400),
+  ideas: z.array(z.object({
+    id: TeachId,
+    idea: z.string().trim().min(1).max(400),
+    citation: TeachCitation,
+  })).max(3),
+}).refine(({ question, topic, ideas }) =>
+  ideas.length ? !!question && !!topic && new Set(ideas.map((i) => i.id)).size === ideas.length : !question && !topic,
+  { message: 'Provide one question, a topic and distinct ideas, or abstain.' },
+)
+export type TeachPromptAnswer = z.infer<typeof TeachPromptAnswer>
+
+/** A missing idea has no reader quotation. All other categories need an exact answer span. */
+export const TeachFeedbackAnswer = z.object({
+  items: z.array(z.object({
+    ideaId: TeachId,
+    category: z.enum(['supported', 'contradicted', 'missing', 'unclear', 'unverified']),
+    feedback: z.string().trim().min(1).max(500),
+    answerSpan: z.string().trim().min(1).max(3000).nullable(),
+    citation: TeachCitation,
+  }).refine(({ category, answerSpan }) => (category === 'missing') === (answerSpan === null), {
+    message: 'Only an omission has no answer span.',
+  })).min(1).max(3),
+}).refine(({ items }) => new Set(items.map((i) => i.ideaId)).size === items.length, {
+  message: 'Assess each idea once.',
+})
+export type TeachFeedbackAnswer = z.infer<typeof TeachFeedbackAnswer>
+
 /** Every model output schema, by name. The gateway resolves `schemaName` through this map (§9). */
 export const SCHEMAS = {
   IndexerOutput,
@@ -72,6 +106,8 @@ export const SCHEMAS = {
   BookChatAnswer,
   CatchMeUpAnswer,
   ExplainSelectionAnswer,
+  TeachPromptAnswer,
+  TeachFeedbackAnswer,
   VisualPlan,
   // Transient planner output. Only the plain VisualPlan enters the plan store.
   IllustratedPlan: VisualPlan.safeExtend({
@@ -104,6 +140,8 @@ export const SchemaName = z.enum([
   'BookChatAnswer',
   'CatchMeUpAnswer',
   'ExplainSelectionAnswer',
+  'TeachPromptAnswer',
+  'TeachFeedbackAnswer',
   'VisualPlan',
   'IllustratedPlan',
   'GraphSource',
@@ -134,6 +172,8 @@ export const RoleName = z.enum([
   'book-chat',
   'catch-me-up',
   'explain-selection',
+  'teach-prompt',
+  'teach-feedback',
   'planner',
   'extractor.graph',
   'extractor.mermaid',
@@ -197,6 +237,8 @@ export const ROLES = checkRoles({
   },
   'book-chat': { tier: 'standard', effort: 'medium', schemas: ['BookChatAnswer'] },
   'explain-selection': { tier: 'standard', effort: 'medium', schemas: ['ExplainSelectionAnswer'] },
+  'teach-prompt': { tier: 'standard', effort: 'medium', schemas: ['TeachPromptAnswer'] },
+  'teach-feedback': { tier: 'standard', effort: 'medium', schemas: ['TeachFeedbackAnswer'] },
   'catch-me-up': { tier: 'standard', effort: 'medium', schemas: ['CatchMeUpAnswer'] },
   planner: {
     tier: 'standard',

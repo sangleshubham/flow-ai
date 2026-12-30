@@ -99,6 +99,10 @@ async function typedocReference(): Promise<string> {
 /** Contract history. Each amendment names its ADR; add the newest first. */
 const CHANGELOG = `## Changelog
 
+### v1.8 (2026-12-30, [ADR 0076](adr/0076-teach-it-back.md))
+
+- The opt-in \`teachItBack\` flag enables section practice. \`teach-prompt\` returns a \`TeachPromptAnswer\` with a hidden cited guide. \`teach-feedback\` returns a \`TeachFeedbackAnswer\` checked against that guide and the submitted text.
+
 ### v1.7 (2026-12-30, [ADR 0075](adr/0075-explain-this.md))
 
 - The opt-in \`explainThis\` flag enables a selection action. The \`explain-selection\` role returns \`ExplainSelectionAnswer\` with an \`ExplainMode\`, quoted evidence and separate fields for generated illustrations and limitations.
