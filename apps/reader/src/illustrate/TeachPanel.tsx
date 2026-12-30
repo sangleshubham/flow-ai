@@ -6,9 +6,14 @@ import {
   FiBookOpen,
   FiEdit3,
   FiRefreshCw,
+  FiMic,
+  FiSquare,
 } from 'react-icons/fi'
 
 import styles from './TeachPanel.module.css'
+import { useLocalDictation } from './useLocalDictation'
+
+const answerLimit = 3000
 
 const headings = {
   supported: 'What you got right',
@@ -117,6 +122,8 @@ function Answer({
   onReview,
   onRetry,
 }: TeachPanelProps) {
+  const voice = useLocalDictation(draft, onDraft, answerLimit)
+  const listening = voice.state === 'listening' || voice.state === 'stopping'
   const checking = stage === 'checking'
   const retry = stage === 'error'
   return (
@@ -129,7 +136,7 @@ function Answer({
         aria-describedby="teach-question teach-length"
         value={draft}
         readOnly={checking}
-        maxLength={3000}
+        maxLength={answerLimit}
         autoComplete="off"
         rows={6}
         placeholder="Imagine explaining this to a friend…"
@@ -137,12 +144,34 @@ function Answer({
       />
       <div className={styles.tools}>
         <span id="teach-length">{draft.length} / 3,000 characters</span>
+        {!checking && voice.state === 'ready' && (
+          <button
+            onClick={voice.start}
+            disabled={draft.length >= answerLimit}
+            title="Dictate on this device"
+          >
+            <FiMic aria-hidden /> Dictate
+          </button>
+        )}
+        {listening && (
+          <button onClick={voice.stop} disabled={voice.state === 'stopping'}>
+            <FiSquare aria-hidden fill="currentColor" /> Stop
+          </button>
+        )}
       </div>
+      {!checking && (
+        <p aria-live="polite" className={styles.voice}>
+          {voice.state === 'listening' && 'Listening on this device…'}
+          {voice.state === 'stopping' && 'Finishing dictation…'}
+          {voice.state === 'unavailable' &&
+            'On-device speech unavailable. Type or use your keyboard dictation.'}
+        </p>
+      )}
       {!checking && (
         <>
           <button
             className={styles.primary}
-            disabled={!draft.trim()}
+            disabled={listening || !draft.trim()}
             onClick={retry ? onRetry : onCheck}
           >
             {retry ? 'Retry' : 'Check my explanation'}{' '}
@@ -266,7 +295,9 @@ export function TeachPanel(props: TeachPanelProps) {
                 Retry
               </button>
             )}
-            {question && stage !== 'feedback' && <Answer {...props} />}
+            {question && stage !== 'feedback' && (
+              <Answer key={props.navigationKey} {...props} />
+            )}
             {stage === 'feedback' && <Feedback {...props} />}
           </div>
         </div>

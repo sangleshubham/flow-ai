@@ -202,3 +202,8 @@
 .tools button:hover {
   background: var(--flow-tint);
 }
+.voice {
+  font-size: 0.825rem;
+  color: var(--flow-muted);
+  margin-top: 4px;
+}

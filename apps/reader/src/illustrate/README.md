@@ -24,3 +24,5 @@ Verify with `pnpm turbo run lint typecheck test --filter=@flow/reader --filter=@
 ### Teach it back
 
 `TeachPanel` hosts practice in the reader pane. Its parent selects a section or passage and owns the temporary draft. Only **Check my explanation** or a deliberate retry submits the text. **Review passage** opens the book without clearing the attempt. **Try again** returns to the same question. **Done** or Escape closes practice.
+
+**Dictate** requires browser support for on-device recognition and an installed pack for the browser language. The reader never downloads a model or switches to remote recognition. Stop to finish the transcript and edit before checking. Page changes, tab switches and close abort listening. No audio is stored.

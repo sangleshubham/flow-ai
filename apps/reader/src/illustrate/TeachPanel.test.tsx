@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { TeachPanel, type TeachPanelProps } from './TeachPanel'
@@ -30,7 +30,10 @@ function setup(overrides: Partial<TeachPanelProps> = {}) {
 
 const button = (name: string) => screen.getByRole('button', { name })
 const question = 'What does the leader send?'
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
 
 it('confirms the section before starting, and lets readers exit by keyboard', () => {
   const { props } = setup()
@@ -162,4 +165,113 @@ it('pairs exact answer spans and book quotes, distinguishes omissions and uncert
   expect(screen.queryByText('starts an election')).toBeNull()
   fireEvent.click(button('Done'))
   expect(props.onDone).toHaveBeenCalledOnce()
+})
+
+function mockSpeech(availability = 'available', supportsLocal = true) {
+  class Recognition {
+    static available = vi.fn().mockResolvedValue(availability)
+    lang = ''
+    continuous = false
+    start = vi.fn(() => {
+      started.push(this)
+    })
+    stop = vi.fn(() => this.onend())
+    abort = vi.fn()
+    onresult = (_event: unknown) => {}
+    onend = () => {}
+    onerror = (_event: unknown) => {}
+  }
+  const started: Recognition[] = []
+  if (supportsLocal)
+    Object.assign(Recognition.prototype, { processLocally: false })
+  vi.stubGlobal('SpeechRecognition', Recognition)
+  return { Recognition, current: () => started.at(-1) }
+}
+
+const dictation = () => screen.findByRole('button', { name: 'Dictate' })
+const transcript = (text: string) => ({
+  resultIndex: 0,
+  results: [{ isFinal: true, 0: { transcript: text } }],
+})
+
+it('requires local recognition and an installed language, with no server fallback', async () => {
+  for (const [available, local] of [
+    ['available', false],
+    ['downloadable', true],
+  ] as const) {
+    const { current } = mockSpeech(available, local)
+    const { unmount } = setup({ stage: 'writing', question })
+    expect(
+      await screen.findByText(/type or use.*keyboard dictation/i),
+    ).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Dictate' })).toBeNull()
+    expect(current()).toBeUndefined()
+    unmount()
+  }
+})
+
+it('dictates only on request, requires Stop before checking and leaves the transcript editable', async () => {
+  const { Recognition, current } = mockSpeech()
+  const { props, rerender } = setup({
+    stage: 'writing',
+    question,
+    draft: 'Leader sends',
+  })
+  const start = await dictation()
+  expect(Recognition.available).toHaveBeenCalledWith(
+    expect.objectContaining({
+      processLocally: true,
+      langs: [navigator.language],
+    }),
+  )
+  expect(current()).toBeUndefined()
+  fireEvent.click(start)
+  const mic = current()!
+  expect(mic).toMatchObject({ processLocally: true, lang: navigator.language })
+  expect(screen.getByText(/Listening/)).toBeTruthy()
+  fireEvent.click(button('Check my explanation'))
+  expect(props.onCheck).not.toHaveBeenCalled()
+  act(() => mic.onresult(transcript('heartbeats.')))
+  expect(props.onDraft).toHaveBeenCalledWith('Leader sends heartbeats.')
+  rerender(<TeachPanel {...props} draft="Leader sends heartbeats." />)
+  fireEvent.click(button('Stop'))
+  expect(mic.stop).toHaveBeenCalledOnce()
+  fireEvent.change(screen.getByRole('textbox'), {
+    target: { value: 'A leader sends heartbeats.' },
+  })
+  expect(props.onDraft).toHaveBeenLastCalledWith('A leader sends heartbeats.')
+  expect(props.onCheck).not.toHaveBeenCalled()
+})
+
+it('offers typing after microphone denial and never sends a request', async () => {
+  const { current } = mockSpeech()
+  const { props } = setup({ stage: 'writing', question, draft: 'My answer' })
+  fireEvent.click(await dictation())
+  act(() => current()!.onerror({ error: 'not-allowed' }))
+  expect(screen.getByText(/type or use.*keyboard dictation/i)).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull()
+  expect(screen.getByDisplayValue(props.draft)).toBeTruthy()
+  expect(props.onCheck).not.toHaveBeenCalled()
+})
+
+it('aborts on navigation, backgrounding or close, ignoring delayed speech', async () => {
+  const { current } = mockSpeech()
+  const { props, rerender, unmount } = setup({ stage: 'writing', question })
+  for (const reason of ['navigation', 'tab', 'close']) {
+    fireEvent.click(await dictation())
+    const mic = current()!
+    const late = mic.onresult
+    if (reason === 'navigation')
+      rerender(<TeachPanel {...props} navigationKey="next" />)
+    if (reason === 'tab') {
+      const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
+      fireEvent(document, new Event('visibilitychange'))
+      hidden.mockRestore()
+    }
+    if (reason === 'close') unmount()
+    expect(mic.abort).toHaveBeenCalledOnce()
+    act(() => late(transcript('Too late')))
+    expect(props.onDraft).not.toHaveBeenCalled()
+    expect(props.onCheck).not.toHaveBeenCalled()
+  }
 })
