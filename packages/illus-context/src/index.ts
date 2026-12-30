@@ -37,3 +37,9 @@ export {
   verifyRecapAnswer,
 } from './recap.ts'
 export type { RecapPassage, VerifiedRecapPart } from './recap.ts'
+export {
+  buildExplainRequest,
+  selectExplainPassages,
+  verifyExplainAnswer,
+} from './explain.ts'
+export type { ExplainPassage } from './explain.ts'
