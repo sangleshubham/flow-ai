@@ -20,3 +20,9 @@ Settings live under `illustratePreferences` in `illus.settings`; concept-index a
 Verify with `pnpm turbo run lint typecheck test --filter=@flow/reader --filter=@illus/reader-bridge` and `pnpm --filter @flow/reader e2e`. The production replay E2E imports only `fixtures/books/synthetic.epub`; request captures and screenshots are test artifacts. No live model calls or credentials are needed.
 
 [ADR 0067](../../../../docs/adr/0067-fast-illustrations.md) updates the whole-book flow in ADR 0057. Fast illustrations start immediately and can draw the first diagram in the planning request. The whole-book confirmation estimates two requests per uncached section. Turn off Fast illustrations or enable Growing concept diagrams for the full indexing pass. Set a delay under “Wait on a new section before illustrating” to reduce requests when skimming.
+
+### Teach it back
+
+`TeachPanel` hosts practice in the reader pane. Its parent selects a section or passage and owns the temporary draft. Only **Check my explanation** or a deliberate retry submits the text. **Review passage** opens the book without clearing the attempt. **Try again** returns to the same question. **Done** or Escape closes practice.
+
+**Dictate** requires browser support for on-device recognition and an installed pack for the browser language. The reader never downloads a model or switches to remote recognition. Stop to finish the transcript and edit before checking. Page changes, tab switches and close abort listening. No audio is stored.
