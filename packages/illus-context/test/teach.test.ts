@@ -131,6 +131,17 @@ describe('Teach It Back grounding', () => {
     ).toThrow()
   })
 
+  it('refuses to call the guide’s own quotation a contradiction or an omission', () => {
+    for (const correction of [
+      { ...item, category: 'contradicted' as const, answerSpan: quote },
+      { ...item, category: 'missing' as const, answerSpan: null },
+    ]) {
+      expect(() =>
+        verifyTeachFeedback({ items: [correction] }, scope(), prompt, quote),
+      ).toThrow()
+    }
+  })
+
   it('caps displayed corrections and omissions only after verifying the whole response', () => {
     const ids = ['one', 'two', 'three']
     const guide = {
