@@ -12,6 +12,8 @@ const IS_DOCKER = process.env.DOCKER
 const withPWA = require('next-pwa')({
   dest: 'public',
   disable: IS_DEV,
+  // Preserve the active book and in-memory practice draft on reconnect.
+  reloadOnOnline: false,
   runtimeCaching: runtimeCaching(),
 })
 const withTM = require('next-transpile-modules')([

@@ -159,7 +159,9 @@ test('a fabricated reader quote yields no verdict, retaining the draft for revie
   await context.setOffline(true)
   await page.waitForFunction(() => !navigator.onLine)
   await button(page, 'Check my explanation').click()
-  await expect(page.getByRole('alert')).toContainText(/internet/)
+  await expect(
+    page.getByRole('region', { name: 'Teach it back' }).getByRole('alert'),
+  ).toContainText(/internet/)
   await expect(answer(page)).toHaveValue(revised)
   expect(requests).toHaveLength(1)
   await context.setOffline(false)
@@ -175,7 +177,9 @@ test('a fabricated reader quote yields no verdict, retaining the draft for revie
     { times: 1 },
   )
   await button(page, 'Retry').click()
-  await expect(page.getByRole('alert')).toContainText(/verify/)
+  await expect(
+    page.getByRole('region', { name: 'Teach it back' }).getByRole('alert'),
+  ).toContainText(/verify/)
   await expect(page.getByText('What you got right')).toHaveCount(0)
   await expect(answer(page)).toHaveValue(revised)
   await button(page, 'Review passage').click()
