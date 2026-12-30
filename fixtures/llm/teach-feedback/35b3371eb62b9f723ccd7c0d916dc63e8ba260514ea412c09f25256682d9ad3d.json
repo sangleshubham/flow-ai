@@ -1,0 +1,34 @@
+{
+  "key": "35b3371eb62b9f723ccd7c0d916dc63e8ba260514ea412c09f25256682d9ad3d",
+  "source": "handwritten",
+  "role": "teach-feedback",
+  "promptVersion": "1.0.0",
+  "model": "gpt-6.2-sol",
+  "effort": "medium",
+  "schemaName": "TeachFeedbackAnswer",
+  "note": "Section 3.1, whole section / supported and missing",
+  "data": {
+    "items": [
+      {
+        "ideaId": "signal",
+        "category": "supported",
+        "answerSpan": "The leader sends heartbeats so followers know it's alive.",
+        "feedback": "You explained how followers know the leader is still active.",
+        "citation": {
+          "blockId": "t1",
+          "quote": "The leader sends heartbeats so that followers know it is still alive."
+        }
+      },
+      {
+        "ideaId": "election",
+        "category": "missing",
+        "answerSpan": null,
+        "feedback": "Add what the follower does when it stops receiving heartbeats.",
+        "citation": {
+          "blockId": "t1",
+          "quote": "When a follower misses heartbeats it starts an election for a new term."
+        }
+      }
+    ]
+  }
+}

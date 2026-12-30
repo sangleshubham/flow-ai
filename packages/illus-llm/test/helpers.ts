@@ -46,6 +46,8 @@ export const SAMPLE: Record<SchemaName, () => unknown> = {
   BookChatAnswer: () => make.bookChatAnswer(),
   CatchMeUpAnswer: () => make.catchMeUpAnswer(),
   ExplainSelectionAnswer: () => make.explainSelectionAnswer(),
+  TeachPromptAnswer: () => make.teachPromptAnswer(),
+  TeachFeedbackAnswer: () => make.teachFeedbackAnswer(),
   VisualPlan: () => make.visualPlan(),
   IllustratedPlan: () => ({ ...make.visualPlan(), diagram: make.graphSource() }),
   GraphSource: () => make.graphSource(),

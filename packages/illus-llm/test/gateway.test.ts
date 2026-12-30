@@ -99,6 +99,28 @@ const req = (o: Partial<LlmRequest> = {}): LlmRequest =>
 const session = { sub: 'A' }
 
 describe('gateway steps 1–8', () => {
+  it('authenticates both practice roles and records usage without retaining the submitted text', async () => {
+    const files = ['teach-prompt.md', 'teach-feedback.md'].map((name) => [
+      name, readFileSync(new URL(`../../../docs/prompts/${name}`, import.meta.url), 'utf8'),
+    ])
+    const prompts = createPromptRegistry(Object.fromEntries(files))
+    const fixtures = await memoryFixtures()
+    const s = scripted(() => ok(make.teachPromptAnswer()), () => ok(make.teachFeedbackAnswer()))
+    const { gw, rows } = await setup({ ...s, mode: 'record', fixtures, prompts })
+    for (const role of ['teach-prompt', 'teach-feedback'] as const) {
+      const schemaName = role === 'teach-prompt' ? 'TeachPromptAnswer' : 'TeachFeedbackAnswer'
+      expect(prompts.get(role)).toMatchObject({ version: '1.0.0', schemas: [schemaName] })
+      const request = req({ role, schemaName, prefix: '', body: role === 'teach-prompt' ? '{}' : 'private answer' })
+      expect((await gw.handle(request, { sub: null })).status).toBe(401)
+      expect((await gw.handle(request, session)).body).toMatchObject({ ok: true, usage: USAGE })
+      expect(s.calls.at(-1)).toMatchObject({ effort: 'medium', strict: true })
+      expect((await rows()).at(-1)).toMatchObject({ role, effort: 'medium' })
+    }
+    expect(s.calls).toHaveLength(2)
+    expect(JSON.stringify(await rows())).not.toContain('private answer')
+    expect(fixtures.all()).toEqual([])
+  })
+
   it('authenticates selection explanations, records medium effort and rejects unsupported output', async () => {
     const role = 'explain-selection'
     const file = readFileSync(new URL('../../../docs/prompts/explain-selection.md', import.meta.url), 'utf8')

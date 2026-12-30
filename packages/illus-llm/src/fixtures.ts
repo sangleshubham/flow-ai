@@ -92,6 +92,11 @@ export async function fixtureFromResponse(
   }
 }
 
+// Even a successful response can repeat a private draft verbatim (ADR 0076).
+export function canRecord(role: RoleName) {
+  return role !== 'teach-feedback' && role !== 'teach-prompt'
+}
+
 /** In-memory fixture store, e.g. for tests or fixtures bundled with a test suite. */
 export async function memoryFixtures(fixtures: readonly unknown[] = []): Promise<FixtureStore & { all(): Fixture[] }> {
   const map = new Map<string, Fixture>()

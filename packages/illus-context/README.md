@@ -110,3 +110,19 @@ const answer = verifyExplainAnswer(data, mode, passages)
 The selector keeps the selected sentences or code lines intact and can include up to two nearby definitions. It matches common English definitions by subject, including symbol definitions following display math. It can miss other wordings. Display math requires indexed TeX or MathML. The selection is limited to 2,000 characters, the local window to four adjacent blocks and the JSON body to 6,000 characters. Selection errors throw before a request is made.
 
 Only request-local aliases such as `s1` leave the device with the excerpts. On a mismatched mode, an invalid quote or a missing citation overlapping the selected occurrence, verification throws. Validated citations carry the local block ID, section ID, block CFI range and exact UTF-16 offsets in the full block text.
+
+## Teach It Back
+
+Use an indexed section and its blocks in reading order. Pass verified, end-exclusive selection spans for a passage. Omit spans only when the reader chooses the section. The selector limits the window to eight excerpts totaling 8,000 characters. Long sections use the opening blocks. The question identifies the specific topic. See [ADR 0076](../../docs/adr/0076-teach-it-back.md).
+
+```ts
+const passages = selectTeachPassages({ section, blocks, spans })
+const question = await llm.call('teach-prompt', buildTeachPromptRequest(passages), { signal })
+const guide = verifyTeachPrompt(question.data, passages)
+// Show only guide.question and guide.topic. Submit the editable draft on request.
+const check = buildTeachFeedbackRequest(passages, guide, draft)
+const result = await llm.call('teach-feedback', check, { signal })
+const items = verifyTeachFeedback(result.data, passages, guide, draft)
+```
+
+Keep the passages and guide local to one attempt. Verification throws on invalid evidence. Preserve the draft when that happens. Each verified item carries the original block ID, CFI and absolute UTF-16 offsets for navigation. Matching the source and answer text cannot establish whether the model interpreted them correctly.

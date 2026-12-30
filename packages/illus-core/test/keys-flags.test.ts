@@ -121,6 +121,7 @@ describe('flags (§4)', () => {
       bookChat: true,
       catchMeUp: false,
       explainThis: false,
+      teachItBack: false,
     })
     expect(Object.keys(DEFAULT_FLAGS).sort()).toEqual([
       'animations',
@@ -132,10 +133,13 @@ describe('flags (§4)', () => {
       'fastIllustrations',
       'htmlFallback',
       'sceneAnimations',
+      'teachItBack',
       'templates',
       'tracer',
       'wholeBook',
     ])
+    expect(FLAG_OWNERS.teachItBack).toBe('W9')
+    expect(resolveFlags({ teachItBack: true }).teachItBack).toBe(true)
     expect(FLAG_OWNERS.explainThis).toBe('W9')
     expect(resolveFlags({ explainThis: true })).toMatchObject({ explainThis: true, catchMeUp: false })
     expect(FLAG_OWNERS.catchMeUp).toBe('W9')

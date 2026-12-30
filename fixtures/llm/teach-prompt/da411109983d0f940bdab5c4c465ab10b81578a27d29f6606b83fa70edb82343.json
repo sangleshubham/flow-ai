@@ -1,0 +1,32 @@
+{
+  "key": "da411109983d0f940bdab5c4c465ab10b81578a27d29f6606b83fa70edb82343",
+  "source": "handwritten",
+  "role": "teach-prompt",
+  "promptVersion": "1.0.0",
+  "model": "gpt-6.2-sol",
+  "effort": "medium",
+  "schemaName": "TeachPromptAnswer",
+  "note": "Section 3.1, first paragraph",
+  "data": {
+    "topic": "Heartbeats and elections",
+    "question": "How does the leader use heartbeats, and what does a follower do when it stops receiving them?",
+    "ideas": [
+      {
+        "id": "signal",
+        "idea": "Heartbeats let followers know that the leader is alive.",
+        "citation": {
+          "blockId": "t1",
+          "quote": "The leader sends heartbeats so that followers know it is still alive."
+        }
+      },
+      {
+        "id": "election",
+        "idea": "Missing heartbeats prompts a follower to start an election.",
+        "citation": {
+          "blockId": "t1",
+          "quote": "When a follower misses heartbeats it starts an election for a new term."
+        }
+      }
+    ]
+  }
+}

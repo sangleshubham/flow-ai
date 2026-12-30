@@ -43,3 +43,11 @@ export {
   verifyExplainAnswer,
 } from './explain.ts'
 export type { ExplainPassage } from './explain.ts'
+export {
+  buildTeachFeedbackRequest,
+  buildTeachPromptRequest,
+  selectTeachPassages,
+  verifyTeachFeedback,
+  verifyTeachPrompt,
+} from './teach.ts'
+export type { TeachPassage, TeachCitation, VerifiedTeachItem } from './teach.ts'
