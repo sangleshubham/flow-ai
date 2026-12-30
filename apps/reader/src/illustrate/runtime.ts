@@ -347,16 +347,23 @@ function readingOrder(
   return { blocksById, bySection }
 }
 
-/** Read only the structural index. Recaps never activate Illustrate or start a concept pass. */
-export async function recapResources(
+/** Read only the structural index. Selection and recap requests never activate Illustrate or start a concept pass. */
+export async function structuralResources(
   book: Book,
   bookId: string,
   signal: AbortSignal,
 ) {
   const repos = await getRepos()
   signal.throwIfAborted()
+  // These short-lived requests never persist the selected passage, even
+  // if the illustration pipeline is currently logging debug prompts.
+  const llm = createLlmClient({
+    transport: httpTransport(),
+    prompts,
+    log: repos.llmLog,
+  })
   if (active?.book === book && active.bookId === bookId)
-    return { blocks: active.blocks, llm: active.llm }
+    return { blocks: active.blocks, llm }
 
   for await (const progress of indexBookStructure(book, repos, { bookId })) {
     signal.throwIfAborted()
@@ -368,11 +375,7 @@ export async function recapResources(
   ])
   return {
     blocks: readingOrder(sections, rows).bySection.flat(),
-    llm: createLlmClient({
-      transport: httpTransport(),
-      prompts,
-      log: repos.llmLog,
-    }),
+    llm,
   }
 }
 

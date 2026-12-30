@@ -118,8 +118,16 @@ export function selectionSpan(
   range: Range,
   toCfi: (point: Range) => string,
 ): Span {
-  const start = range.cloneRange()
-  const end = range.cloneRange()
+  const start = selectionTextRange(range)
+  const end = start.cloneRange()
+  start.collapse(true)
+  end.collapse(false)
+  return { start: toCfi(start), end: toCfi(end) }
+}
+
+/** Convert whole-element selections to character endpoints before making an EPUB CFI. */
+export function selectionTextRange(range: Range): Range {
+  const selected = range.cloneRange()
   // A whole paragraph can have element endpoints. Their offsets count
   // children, whereas epub.js expects character offsets in a text node.
   if (
@@ -133,12 +141,10 @@ export function selectionSpan(
     )
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       if (!range.intersectsNode(node) || !node.textContent) continue
-      if (start.startContainer.nodeType !== 3) start.setStart(node, 0)
+      if (selected.startContainer.nodeType !== 3) selected.setStart(node, 0)
       if (range.endContainer.nodeType !== 3)
-        end.setEnd(node, node.textContent.length)
+        selected.setEnd(node, node.textContent.length)
     }
   }
-  start.collapse(true)
-  end.collapse(false)
-  return { start: toCfi(start), end: toCfi(end) }
+  return selected
 }

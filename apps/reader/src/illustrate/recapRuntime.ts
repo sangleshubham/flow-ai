@@ -14,7 +14,7 @@ import { reader } from '../models'
 import type { BookTab } from '../models'
 import { GUEST_COOKIE, guestMode } from '../security/guest'
 
-import { recapResources, refreshUsage } from './runtime'
+import { structuralResources, refreshUsage } from './runtime'
 import { pane } from './state'
 
 export type RecapMemory = {
@@ -106,7 +106,7 @@ export async function generateRecap(
       'This stopping point belongs to another edition. Mark a new one.',
     )
   check()
-  const { blocks, llm } = await recapResources(book, edition, signal)
+  const { blocks, llm } = await structuralResources(book, edition, signal)
   check()
   const passages = selectRecapPassages({
     blocks,
