@@ -230,3 +230,12 @@ Four agents implemented [the plan](book-chat-plan.md). W0/W2 registered the mode
 - On desktop and mobile, the example answer and an unrecorded rephrasing each opened the matching sentence in section 3.1. The browser regression also rejected an invented quote on a follow-up. No live models or private books were used.
 - Additional browser checks passed for indexing, animation, tracing and diagram measurement. The separate renderer visual suite lacks Linux references, as noted in CI. Its initial run had 29 missing images and one navigation error during screenshot setup. No baselines were changed.
 - Search uses the existing lexical index and can miss paraphrases. Matching the quotation confirms its location. The reader can check how well it supports the answer.
+
+## Explain this — 2026-12-30
+
+The [Task 2 plan](explain-this-plan.md) follows Catch me up. The starting checkpoint was `38368e2` on `brand/flow-ai-logo`. W0/W2 added the role and contract on `ws/explain-role`. W3 added the selector, verification and six handwritten responses on `ws/explain-context`. W9 integrated the reader on `ws/explain-reader`, `ws/explain-card` and `ws/explain-browser`. [ADR 0075](adr/0075-explain-this.md) records contracts v1.7 and the default-off `explainThis` flag.
+
+- Contract regeneration left a clean diff. All 44 lint, typecheck and test tasks passed uncached with concurrency set to two. Two existing tests had timed out when builds ran concurrently. The original timeouts were retained. The vendored `@flow/epubjs` lint script exits successfully despite reporting the same 16 errors at baseline and after integration.
+- The production build and all 41 reader tests passed in Chromium replay mode. The three [Explain this tests](../apps/reader/e2e/explain-this.e2e.ts) cover all five modes, request counts, source and return, retry after an invented quotation and mobile display math. A screenshot review identified overlap on a backward selection across two lines. The desktop test now checks that the card clears the entire range.
+- The book index, animation and trace browser suites passed. Of the core renderer checks, 46 passed and 30 lacked Linux reference images, as tracked in [ADR 0030](adr/0030-w0-wave3-contracts.md). The repository-wide browser command remains red. No baselines were added.
+- Replay uses the synthetic EPUB. No live model or private book was used. The mobile test uses Chromium touch emulation and sets the selection programmatically. Physical selection handles and live model quality remain unverified.

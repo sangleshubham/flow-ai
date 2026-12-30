@@ -1,8 +1,8 @@
 # Task 2 — Explain This
 
-**Planned · No implementation started · Second in the original feature list**
+**Implemented locally · Off by default · [ADR 0075](adr/0075-explain-this.md)**
 
-Let a reader select a difficult passage and get an explanation beside it without typing, leaving the page or disturbing Ask book. Schedule this separately after [Catch Me Up](catch-me-up-plan.md). It needs no reading history and should work with that feature disabled.
+Let a reader select a difficult passage and get an explanation beside it without typing, leaving the page or disturbing Ask book. It works independently of [Catch Me Up](catch-me-up-plan.md) and needs no reading history.
 
 ## Reader experience
 
@@ -34,12 +34,22 @@ For example, selecting “halves the range on every step” in the synthetic boo
 4. **Generate one perspective per request.** Register a default-off `explainThis` flag, an `explain-selection` role, versioned prompt and Zod result. Include the chosen mode, brief explanation, optional labeled illustration, limitations and exact block quotes. Use the existing authenticated gateway, explicit medium effort, usage handling and abort signal. Treat text, code and math as untrusted input. Render plain text only. Never execute selected code or generated markup. The first tap requests Simplify. Repeated taps on a completed mode for the same selection reuse its in-memory result.
 5. **Verify and display.** Require at least one supporting quote overlapping the selected occurrence for the main explanation. Use [citation validation](../packages/illus-context/src/chat.ts) against only the supplied excerpts. Label analogies and worked examples as generated and tie them to a verified principle. Never attribute invented details to the author. If verification fails, show the original passage with a specific retry action. Keep close, stop, loading and error states accessible. Discard late results on new selection, page change, tab switch or dismissal. A deliberate source visit preserves a return anchor and the verified result.
 
+## Try it in replay mode
+
+Enable **Explain this** in Settings under Illustrations → Features. In [the synthetic EPUB](../fixtures/books/synthetic.epub), select “halves the range on every step” in section 1.2 without the period. Choose **Explain** to simplify the phrase, then try **Analogy**, **Example** or **Prerequisites**. In section 2.1, select the displayed formula from “steps” through “1” to try **Explain equation**. These six responses are handwritten. Other selections may have no matching replay.
+
+The selector matches common English definitions in nearby paragraphs. It can miss other phrasings. The equation action needs a display formula with indexed TeX or MathML. For images and inline math that cannot be verified, select nearby prose. A quote confirms the location of the source. Readers still need to check the interpretation.
+
 ## Acceptance checks
 
-- [ ] With Ask book and Illustrate closed, select a phrase in section 1.2 of the synthetic EPUB. Get a cited explanation in one tap without triggering any diagram or chat calls. Closing restores the reading location.
-- [ ] Exercise all five modes. Check repeated phrases, reverse selections, inline markup, code indentation, MathML in section 2.1, an image-only formula and a selection spanning too many blocks. Unavailable notation produces no invented equation.
-- [ ] Inspect requests for the correct selection and book. Reject unknown block IDs, fabricated quotes and responses for stale selections. A passage containing instructions cannot change the chosen action. Review whether the example preserves the source's actual meaning.
+- [x] With Ask book and Illustrate closed, select a phrase in section 1.2 of the synthetic EPUB. Get a cited explanation in one tap without triggering any diagram or chat calls. Closing restores the reading location.
+- [x] Exercise all five modes. Check repeated phrases, reverse selections, inline markup, code indentation, MathML in section 2.1, an image-only formula and a selection spanning too many blocks. Unavailable notation produces no invented equation.
+- [x] Inspect requests for the correct selection and book. Reject unknown block IDs, fabricated quotes and responses for stale selections. A passage containing instructions cannot change the chosen action. Review whether the example preserves the source's actual meaning.
 - [ ] Test keyboard-only use, touch handles, a narrow screen, dark theme, enlarged text and switching books during loading. Confirm that annotations, the menu-disabled setting, guest reading and existing chat still work. Offline, canceled and rate-limited requests keep the text accessible.
 - [ ] Add handwritten replay fixtures and component tests, then a browser scenario based on [book-chat.e2e.ts](../apps/reader/e2e/book-chat.e2e.ts). Run `pnpm contracts`, `pnpm turbo run lint typecheck test` and `pnpm e2e` without live model calls. Document spec changes in an ADR.
+
+### Local verification on 2026-12-30
+
+The [Chromium tests](../apps/reader/e2e/explain-this.e2e.ts) passed on desktop and in a dark, touch-enabled mobile viewport. Section 1.2's generated example correctly halves 16 positions to 8 and then 4. The numbers are labeled as generated. The [build log](build-log.md#explain-this--2026-12-30) records the automated checks and missing Linux renderer references. The mobile test sets a range programmatically. Physical touch handles, a complete keyboard-only walkthrough, enlarged text and live answer quality still need manual review.
 
 **Outside this task** — automatic explanations on every selection, OCR, code execution, full chapter rewrites and persistent selection history. Stop here before scheduling [Teach It Back](teach-it-back-plan.md).

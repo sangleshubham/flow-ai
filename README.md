@@ -85,6 +85,16 @@ To try replay mode with a fresh copy of [the example EPUB](fixtures/books/synthe
 
 ![Catch me up showing a manual stopping point and three numbered sources in the example EPUB](docs/images/catch-me-up.png)
 
+### Explain this
+
+Sign in and enable **Explain this** in **Settings → Illustrations → Features**. Select a passage in the book and choose **Explain**. The card opens with a plain-language explanation. Choose **Analogy**, **Example**, **Prerequisites** or **Explain equation** to try another perspective. Open a numbered source to check the wording in the book. Press Escape to close the card.
+
+To try it in replay mode, open [the example EPUB](fixtures/books/synthetic.epub) at section 1.2 and select exactly “halves the range on every step” without the period. Choose **Explain**, then **Example** to see how the search narrows. You can leave Ask book, Illustrate and Catch me up closed.
+
+In live mode, each new perspective sends the selection and a limited set of supporting excerpts to the model. Selecting text alone makes no request. Flow checks the source quotes against those excerpts. Generated examples and analogies are illustrations, so use the source to check the interpretation.
+
+![The Explain this card shows a generated binary search example beside the selected words in section 1.2](docs/images/explain-this.png)
+
 ### The Illustrate pane
 
 A right-hand pane (toggle with **Alt+I**) that follows your reading position. When you stay on a section for a moment (2 seconds by default), it picks the right kind of visual for that section, or tells you why the section doesn't need one.
@@ -141,6 +151,7 @@ Some features are still in beta and are off by default. Turn them on in **Settin
 | Flag              | Default | Feature                                    |
 | ----------------- | ------- | ------------------------------------------ |
 | `catchMeUp`       | off     | Cited recap up to a stopping point         |
+| `explainThis`     | off     | Cited explanations of selected text        |
 | `templates`       | on      | Data-structure templates                   |
 | `animations`      | on      | Step animations                            |
 | `wholeBook`       | on      | Illustrate whole book                      |
