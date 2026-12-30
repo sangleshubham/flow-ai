@@ -308,6 +308,8 @@ const TextSelectionMenuRenderer: React.FC<TextSelectionMenuRendererProps> = ({
             className="bg-primary text-on-primary mb-2 w-full rounded px-2 py-2 text-sm font-medium"
             onClick={() => {
               const selected = selectionTextRange(range)
+              // Anchor the card around all lines, independent of drag direction.
+              const bounds = selected.getBoundingClientRect()
               onExplain({
                 tab,
                 bookId: tab.book.id,
@@ -316,10 +318,10 @@ const TextSelectionMenuRenderer: React.FC<TextSelectionMenuRendererProps> = ({
                 cfi: tab.rangeToCfi(selected),
                 selection: selected.toString(),
                 anchor: {
-                  left: viewRect.left + anchorRect.left,
-                  right: viewRect.left + anchorRect.right,
-                  top: viewRect.top + anchorRect.top,
-                  bottom: viewRect.top + anchorRect.bottom,
+                  left: viewRect.left + bounds.left,
+                  right: viewRect.left + bounds.right,
+                  top: viewRect.top + bounds.top,
+                  bottom: viewRect.top + bounds.bottom,
                 },
               })
               hide()
