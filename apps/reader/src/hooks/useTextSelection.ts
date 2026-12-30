@@ -26,7 +26,7 @@ export function isForwardSelection(selection: Selection) {
   return true
 }
 
-export function useTextSelection(win?: Window) {
+export function useTextSelection(win?: Window, keyboard = false) {
   const [selection, setSelection] = useState<Selection | undefined>()
   const render = useForceRender()
 
@@ -45,6 +45,17 @@ export function useTextSelection(win?: Window) {
       }
     },
   )
+
+  // Let the browser extend a caret selection inside this book before
+  // the reader's window-level arrow shortcuts can turn the page.
+  useEventListener(keyboard ? win?.document : undefined, 'keydown', (e) => {
+    if (e.shiftKey && e.code.startsWith('Arrow')) e.stopPropagation()
+  })
+  useEventListener(keyboard ? win?.document : undefined, 'keyup', (e) => {
+    if (e.key !== 'Shift') return
+    const selected = win?.getSelection()
+    if (hasSelection(selected)) setSelection(selected)
+  })
 
   // https://stackoverflow.com/questions/3413683/disabling-the-context-menu-on-long-taps-on-android
   useEventListener(win, 'contextmenu', (e) => {
