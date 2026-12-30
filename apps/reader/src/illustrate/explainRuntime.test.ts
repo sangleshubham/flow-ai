@@ -66,7 +66,11 @@ function start() {
     cfiFromRange: (r: Range) => new EpubCFI(r, '/6/2').toString(),
   }
   const blocks = [make.block({ text, cfiRange: cfi(0, text.length) })]
-  vi.mocked(structuralResources).mockResolvedValue({ blocks, llm: { call } })
+  vi.mocked(structuralResources).mockResolvedValue({
+    blocks,
+    sections: [],
+    llm: { call },
+  })
   const callbacks = new Map<string, (v: unknown) => void>()
   const rendition = ref({
     getContents: () => [contents],

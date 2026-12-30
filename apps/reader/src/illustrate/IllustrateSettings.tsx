@@ -46,6 +46,7 @@ export function IllustrateSettings() {
           action(async () => {
             const res = await fetch('/auth/chatgpt/logout', { method: 'POST' })
             if (!res.ok) throw new Error('Sign out failed. Try again.')
+            window.dispatchEvent(new Event('illus:logout'))
             window.location.assign('/login')
           })
         }
@@ -158,6 +159,7 @@ export function IllustrateSettings() {
                 wholeBook: 'Whole-book illustration',
                 bookChat: 'Ask book with citations',
                 explainThis: 'Explain this (selected text)',
+                teachItBack: 'Teach it back (practice in your own words)',
                 catchMeUp: 'Catch me up (save reading progress on this device)',
                 fastIllustrations:
                   'Fast illustrations (skip book indexing unless growing concept diagrams are on)',

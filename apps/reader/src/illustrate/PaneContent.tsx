@@ -114,6 +114,7 @@ export function PaneContent({
     <section
       className="illus-pane"
       aria-label="Illustrate"
+      style={s.practicing ? { display: 'none' } : undefined}
       data-state={s.status}
     >
       <header className="illus-pane-header">

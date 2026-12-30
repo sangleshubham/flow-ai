@@ -1217,3 +1217,83 @@
     min-height: 44px;
   }
 }
+
+/* A quiet invitation stays in the toolbar, outside the page-turn area. */
+.teach-tool {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+}
+.teach-tool .illus-toggle,
+.teach-tool button + button {
+  color: var(--flow-deep);
+  background: var(--flow-surface);
+}
+.teach-tool .illus-toggle svg {
+  color: inherit;
+}
+.teach-tool[data-inviting] .illus-toggle {
+  padding-block: 4px;
+  background: var(--flow-tint);
+  border-radius: 10px 4px 4px 10px;
+}
+.teach-tool .illus-toggle small {
+  display: block;
+  font-size: 11px;
+  max-width: 140px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+}
+.teach-tool button + button {
+  padding: 6px;
+  border-radius: 4px 10px 10px 4px;
+}
+.teach-review {
+  padding: 24px;
+  height: 100%;
+  overflow: auto;
+  background: var(--flow-paper);
+  color: var(--flow-ink);
+}
+.teach-review button {
+  margin-left: 0;
+}
+.teach-review p {
+  margin-top: 20px;
+  padding-left: 14px;
+  border-left: 2px solid var(--flow-accent);
+  font: 20px/1.55 var(--flow-serif);
+  user-select: text;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1040px) {
+  .teach-tool .illus-toggle-label {
+    display: none;
+  }
+}
+@media (max-width: 780px) {
+  #layout .illus-pane-slot:has(.teach-review) {
+    inset: auto 8px 66px auto;
+    width: auto !important;
+    height: auto;
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .teach-review {
+    padding: 0;
+  }
+  .teach-review p {
+    display: none;
+  }
+}
+@media (max-width: 430px) {
+  .masthead:has(.teach-tool) {
+    gap: 4px;
+    padding-inline: 6px;
+  }
+  .masthead:has(.teach-tool) .illus-toggle {
+    padding: 8px;
+  }
+}

@@ -11,6 +11,7 @@ import { BookChat } from './BookChat'
 import type { Conversations } from './BookChat'
 import { BookRunBadge } from './BookRunPanel'
 import { PaneContent } from './PaneContent'
+import { PracticePanel, PracticeToggle, usePractice } from './Practice'
 import { RecordView } from './RecordView'
 import { bookRunText } from './book-run-view'
 import {
@@ -51,13 +52,17 @@ export function IllustratePane({
 }: { toggleSlot?: HTMLDivElement | null } = {}) {
   const s = useSnapshot(pane) as unknown as PaneState
   const r = useReaderSnapshot()
+  const practice = usePractice(s.preferences.flags.teachItBack)
+  const practicing = !!practice?.panel
+  const currentPractice = useRef(practice)
+  currentPractice.current = practice
   const { size } = useSplitViewItem('IllustratePane', {
     preferredSize:
       typeof window === 'undefined'
         ? 560
         : Math.round(window.innerWidth * 0.45),
     minSize: 320,
-    visible: s.open && !!r.focusedBookTab,
+    visible: (s.open || practicing) && !!r.focusedBookTab,
   })
   useEffect(() => {
     void loadPreferences().catch((e) => {
@@ -110,6 +115,15 @@ export function IllustratePane({
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (!reader.focusedBookTab) return
+      const practice = currentPractice.current
+      if (practice?.panel) {
+        if (e.key === 'Escape' && !e.defaultPrevented) {
+          e.preventDefault()
+          if (practice.back) practice.back()
+          else practice.panel.onDone()
+        }
+        return
+      }
       if (e.altKey && e.key.toLowerCase() === 'i') {
         e.preventDefault()
         closePane()
@@ -141,7 +155,7 @@ export function IllustratePane({
     }
   }, [r.focusedBookTab?.rendition, closePane])
   if (!r.focusedTab && !r.focusedBookTab) return null
-  if (!s.open) {
+  if (!s.open && !practicing) {
     if (!r.focusedBookTab) return null
     const b = s.bookRun
     const showRun = !!s.bookId && s.preferences.flags.wholeBook
@@ -150,6 +164,7 @@ export function IllustratePane({
       : 'Open Illustrate'
     const toggle = (
       <div className="illus-rail">
+        {practice && <PracticeToggle view={practice} />}
         {hasChat && (
           <button
             className="illus-toggle chat-toggle"
@@ -182,79 +197,88 @@ export function IllustratePane({
   if (!r.focusedBookTab && s.bookRun.status !== 'confirm') return null
   return (
     <div className="illus-pane-slot" style={{ width: size }}>
-      <PaneContent
-        key={focusedBookId ?? 'preparing'}
-        chat={
-          hasChat && focusedBookId
-            ? {
-                active: chatting,
-                select: setAsk,
-                content: (
-                  <BookChat
-                    conversations={conversations.current}
-                    bookId={focusedBookId}
-                    title={
-                      r.focusedBookTab?.book.metadata?.title ||
-                      r.focusedBookTab?.book.name ||
-                      'This book'
-                    }
-                    ready={s.chatReadyBookId === focusedBookId}
-                    progress={s.progress}
-                    failure={
-                      s.bookRun.status === 'error' ? s.bookRun.message : ''
-                    }
-                    retry={() => void retryActivate()}
-                  />
-                ),
-              }
-            : undefined
-        }
-        state={s}
-        sections={activeSections()}
-        commands={{
-          close: closePane,
-          pin: () => {
-            void setPinned(!pane.pinned)
-          },
-          approve: () => {
-            void approveIndexing()
-          },
-          retry: retryVisual,
-          force: () => requestVisual({ force: true }),
-          report: () => {
-            void reportError()
-          },
-          previous: () => {
-            void goPrevious()
-          },
-          selection: illustrateSelection,
-          select: (id) => {
-            pane.selectedItem = id
-          },
-          now: () => requestVisual(),
-          bookConfirm: () => {
-            void confirmBookRun()
-          },
-          bookStart: () => {
-            void startBookRun()
-          },
-          bookCancel: cancelBookRunConfirm,
-          bookPause: pauseBookRun,
-          bookResume: () => {
-            void resumeBookRun()
-          },
-          bookStop: () => {
-            void stopBookRun()
-          },
-          goToSection: navigateToSection,
-          bookRetry: () => {
-            void retryActivate()
-          },
-        }}
-        renderVisual={(record, controls) => (
-          <RecordView key={record.cacheKey} record={record} {...controls} />
-        )}
-      />
+      {practice?.panel ? (
+        <PracticePanel view={practice} />
+      ) : (
+        practice &&
+        toggleSlot &&
+        createPortal(<PracticeToggle view={practice} />, toggleSlot)
+      )}
+      {s.open && (
+        <PaneContent
+          key={focusedBookId ?? 'preparing'}
+          chat={
+            hasChat && focusedBookId
+              ? {
+                  active: chatting,
+                  select: setAsk,
+                  content: (
+                    <BookChat
+                      conversations={conversations.current}
+                      bookId={focusedBookId}
+                      title={
+                        r.focusedBookTab?.book.metadata?.title ||
+                        r.focusedBookTab?.book.name ||
+                        'This book'
+                      }
+                      ready={s.chatReadyBookId === focusedBookId}
+                      progress={s.progress}
+                      failure={
+                        s.bookRun.status === 'error' ? s.bookRun.message : ''
+                      }
+                      retry={() => void retryActivate()}
+                    />
+                  ),
+                }
+              : undefined
+          }
+          state={s}
+          sections={activeSections()}
+          commands={{
+            close: closePane,
+            pin: () => {
+              void setPinned(!pane.pinned)
+            },
+            approve: () => {
+              void approveIndexing()
+            },
+            retry: retryVisual,
+            force: () => requestVisual({ force: true }),
+            report: () => {
+              void reportError()
+            },
+            previous: () => {
+              void goPrevious()
+            },
+            selection: illustrateSelection,
+            select: (id) => {
+              pane.selectedItem = id
+            },
+            now: () => requestVisual(),
+            bookConfirm: () => {
+              void confirmBookRun()
+            },
+            bookStart: () => {
+              void startBookRun()
+            },
+            bookCancel: cancelBookRunConfirm,
+            bookPause: pauseBookRun,
+            bookResume: () => {
+              void resumeBookRun()
+            },
+            bookStop: () => {
+              void stopBookRun()
+            },
+            goToSection: navigateToSection,
+            bookRetry: () => {
+              void retryActivate()
+            },
+          }}
+          renderVisual={(record, controls) => (
+            <RecordView key={record.cacheKey} record={record} {...controls} />
+          )}
+        />
+      )}
     </div>
   )
 }

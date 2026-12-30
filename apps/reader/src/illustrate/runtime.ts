@@ -363,7 +363,7 @@ export async function structuralResources(
     log: repos.llmLog,
   })
   if (active?.book === book && active.bookId === bookId)
-    return { blocks: active.blocks, llm }
+    return { blocks: active.blocks, sections: active.sections, llm }
 
   for await (const progress of indexBookStructure(book, repos, { bookId })) {
     signal.throwIfAborted()
@@ -375,6 +375,7 @@ export async function structuralResources(
   ])
   return {
     blocks: readingOrder(sections, rows).bySection.flat(),
+    sections,
     llm,
   }
 }
@@ -1096,7 +1097,7 @@ export function resumeBookRun() {
 async function onLocation(loc: ReaderLocation, own: number) {
   if (own !== generation || !active) return
   locationId = loc.sectionId
-  if (chatOpen) return
+  if (chatOpen || pane.practicing) return
   // A click that turns to evidence re-publishes the section the reader is already on (the bridge
   // resets its de-duplication for every explicit navigation); re-running would reset the open plan item
   // and cancel the job in progress.
@@ -1134,6 +1135,7 @@ async function onLocation(loc: ReaderLocation, own: number) {
   const cachedPlan = await showCached()
   if (
     chatOpen ||
+    pane.practicing ||
     own !== generation ||
     pane.section?.sectionId !== loc.sectionId
   )

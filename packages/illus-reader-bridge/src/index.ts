@@ -16,3 +16,4 @@ export type {
 export { quoteRange } from './range.ts'
 export { compareRecapPoints, createRecapMapper } from './recap.ts'
 export { resolveExplainSelection, explainSourceCfi } from './explain.ts'
+export { practiceSections } from './practice.ts'

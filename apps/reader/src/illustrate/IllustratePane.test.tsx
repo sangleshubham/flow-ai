@@ -263,3 +263,8 @@ describe('book chat', () => {
     expect(screen.queryByText('Ask book')).toBeNull()
   })
 })
+
+it('keeps the practice tool out of the toolbar when disabled', () => {
+  render(<IllustratePane />)
+  expect(screen.queryByRole('button', { name: 'Teach it back' })).toBeNull()
+})
