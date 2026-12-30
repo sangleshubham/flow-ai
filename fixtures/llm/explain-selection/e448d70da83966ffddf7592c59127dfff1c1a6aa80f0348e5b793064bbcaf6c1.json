@@ -1,0 +1,30 @@
+{
+  "key": "e448d70da83966ffddf7592c59127dfff1c1a6aa80f0348e5b793064bbcaf6c1",
+  "source": "handwritten",
+  "role": "explain-selection",
+  "promptVersion": "1.0.0",
+  "model": "gpt-6.2-sol",
+  "effort": "medium",
+  "schemaName": "ExplainSelectionAnswer",
+  "data": {
+    "mode": "equation",
+    "explanation": "Read it as “steps equals the floor of log base two of n, plus one.” Here n is the number of items. First take the base-two logarithm of n. The floor brackets round that value down to a whole number. Add one to get the bound on search steps.",
+    "illustration": null,
+    "limitations": null,
+    "citations": [
+      {
+        "blockId": "s1",
+        "quote": "steps=⌊log2n⌋+1"
+      },
+      {
+        "blockId": "s2",
+        "quote": "Here n is the number of items."
+      },
+      {
+        "blockId": "s3",
+        "quote": "The number of steps of the search in Listing 1.1 is bounded by the formula below."
+      }
+    ]
+  },
+  "note": "synthetic.epub, section 2.1, selection “steps=⌊log2n⌋+1”"
+}

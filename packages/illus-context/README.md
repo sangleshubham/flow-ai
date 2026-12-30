@@ -89,3 +89,24 @@ if (passages.length) {
 ```
 
 The selector favors highlights, complete sentences and recent spans. The serialized body is limited to eight excerpts and 8,000 characters. Request aliases keep IDs containing heading text local and distinguish disjoint selections of the same paragraph. Each point and key idea must cite exact quotes from the corresponding excerpt. The caller can navigate using the returned local CFI range and quote. These checks establish provenance, but cannot guarantee that a paraphrase correctly represents its source.
+
+## Explain This
+
+Pass the selected text, the section's indexed blocks in reading order and the bridge's verified, end-exclusive offsets in each selected block to `selectExplainPassages` ([ADR 0075](../../docs/adr/0075-explain-this.md), §7 and §16).
+
+```ts
+import {
+  selectExplainPassages,
+  buildExplainRequest,
+  verifyExplainAnswer,
+} from '@illus/context'
+
+const passages = selectExplainPassages({ blocks, selection, spans })
+const ctx = buildExplainRequest(mode, selection, passages)
+const { data } = await llm.call('explain-selection', ctx, { bookId, signal })
+const answer = verifyExplainAnswer(data, mode, passages)
+```
+
+The selector keeps the selected sentences or code lines intact and can include up to two nearby definitions. It matches common English definitions by subject, including symbol definitions following display math. It can miss other wordings. Display math requires indexed TeX or MathML. The selection is limited to 2,000 characters, the local window to four adjacent blocks and the JSON body to 6,000 characters. Selection errors throw before a request is made.
+
+Only request-local aliases such as `s1` leave the device with the excerpts. On a mismatched mode, an invalid quote or a missing citation overlapping the selected occurrence, verification throws. Validated citations carry the local block ID, section ID, block CFI range and exact UTF-16 offsets in the full block text.
