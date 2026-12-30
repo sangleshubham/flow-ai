@@ -1,4 +1,9 @@
-import type { Block, ExplainSelectionAnswer } from '@illus/core'
+import {
+  type Block,
+  ExplainSelectionAnswer,
+  type ExplainMode,
+  sha256Hex,
+} from '@illus/core'
 import { make } from '@illus/core/testing'
 import { describe, expect, test } from 'vitest'
 import {
@@ -288,5 +293,89 @@ describe('Explain This evidence', () => {
       'earlier',
       'target',
     ])
+  })
+})
+
+describe('Explain This synthetic replay', () => {
+  const before = paragraph(
+    'before',
+    'The number of steps of the search in Listing 1.1 is bounded by the formula below.',
+  )
+  const after = paragraph(
+    'after',
+    'Here n is the number of items. A quorum needs q>n2 votes.',
+  )
+
+  async function replay(
+    mode: ExplainMode,
+    selection: string,
+    passages: ReturnType<typeof selectExplainPassages>,
+  ) {
+    const request = buildExplainRequest(mode, selection, passages)
+    const key = await sha256Hex(
+      JSON.stringify({
+        role: 'explain-selection',
+        promptVersion: '1.0.0',
+        model: 'gpt-6.2-sol',
+        ...request,
+      }),
+    )
+    const { default: fixture } = await import(
+      `../../../fixtures/llm/explain-selection/${key}.json`
+    )
+    expect(fixture.source).toBe('handwritten')
+    const answer = ExplainSelectionAnswer.parse(fixture.data)
+    expect(verifyExplainAnswer(answer, mode, passages).citations).toHaveLength(
+      answer.citations.length,
+    )
+  }
+
+  test('replays all four prose perspectives for the selected clause in section 1.2', async () => {
+    const block = paragraph(
+      'search',
+      'The search in Listing 1.1 halves the range on every step.1',
+    )
+    const selection = 'halves the range on every step'
+    const passages = select(block, selection)
+    for (const mode of [
+      'simplify',
+      'analogy',
+      'example',
+      'prerequisites',
+    ] as const)
+      await replay(mode, selection, passages)
+  })
+
+  test('replays Simplify then Explain equation on display MathML in section 2.1', async () => {
+    const passages = selectExplainPassages({
+      blocks: [before, formula, after],
+      selection: formula.text,
+      spans: [span(formula)],
+    })
+    for (const mode of ['simplify', 'equation'] as const)
+      await replay(mode, formula.text, passages)
+  })
+
+  test('keeps the formula introduction and the symbol definition, ignoring unrelated numbers', () => {
+    const passages = selectExplainPassages({
+      blocks: [before, formula, after],
+      selection: formula.text,
+      spans: [span(formula)],
+    })
+    expect(passages.map((p) => p.text)).toEqual([
+      formula.text,
+      'Here n is the number of items.',
+      before.text,
+    ])
+    expect(
+      selectExplainPassages({
+        blocks: [
+          paragraph('before', 'Chapter 1 is about introductory material.'),
+          formula,
+        ],
+        selection: formula.text,
+        spans: [span(formula)],
+      }),
+    ).toHaveLength(1)
   })
 })

@@ -138,13 +138,16 @@ function excerpt(block: Block, range: Offsets, span?: Offsets): ExplainPassage {
 }
 
 /** Select a local definition only if its subject occurs in the selected context. */
-function definition(block: Block, words: Set<string>) {
+function definition(block: Block, words: Set<string>, beforeFormula = false) {
   for (const range of sentences(block.text)) {
+    const sentence = block.text.slice(range.start, range.end)
+    if (beforeFormula && /\b(?:formula|equation) below\b/i.test(sentence))
+      return excerpt(block, range)
     const subject =
       /([\p{L}\p{N}_]+)\s+(?:is|are|means|denotes|refers to)\b/iu.exec(
-        block.text.slice(range.start, range.end),
+        sentence,
       )?.[1]
-    if (subject && words.has(subject.toLowerCase()))
+    if (subject && /\p{L}/u.test(subject) && words.has(subject.toLowerCase()))
       return excerpt(block, range)
   }
 }
@@ -208,7 +211,11 @@ export function selectExplainPassages({
     const block = blocks[i]!
     if (block.sectionId !== section) break
     if (block.kind !== 'paragraph' && block.kind !== 'aside') continue
-    const support = definition(block, words)
+    const support = definition(
+      block,
+      words,
+      i === first - 1 && !!passages[0]!.notation,
+    )
     if (support && fits([...passages, support])) passages.push(support)
     if (passages.length === spans.length + 2) break
   }

@@ -1,0 +1,22 @@
+{
+  "key": "e398a2433776ca48d8debae050e0fb036a907c278948cb43bfedc3d73880b1b4",
+  "source": "handwritten",
+  "role": "explain-selection",
+  "promptVersion": "1.0.0",
+  "model": "gpt-6.2-sol",
+  "effort": "medium",
+  "schemaName": "ExplainSelectionAnswer",
+  "data": {
+    "mode": "prerequisites",
+    "explanation": "Range means the set of places still being searched.\nHalving means reducing that set to half its size.",
+    "illustration": null,
+    "limitations": null,
+    "citations": [
+      {
+        "blockId": "s1",
+        "quote": "The search in Listing 1.1 halves the range on every step."
+      }
+    ]
+  },
+  "note": "synthetic.epub, section 1.2, selection “halves the range on every step”"
+}

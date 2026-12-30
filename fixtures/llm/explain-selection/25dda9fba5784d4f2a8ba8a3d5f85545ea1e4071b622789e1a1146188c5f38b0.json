@@ -1,0 +1,22 @@
+{
+  "key": "25dda9fba5784d4f2a8ba8a3d5f85545ea1e4071b622789e1a1146188c5f38b0",
+  "source": "handwritten",
+  "role": "explain-selection",
+  "promptVersion": "1.0.0",
+  "model": "gpt-6.2-sol",
+  "effort": "medium",
+  "schemaName": "ExplainSelectionAnswer",
+  "data": {
+    "mode": "example",
+    "explanation": "After each step, the search continues in half the previous range.",
+    "illustration": "Start with 16 possible positions. After one step, 8 remain. After a second step, 4 remain.",
+    "limitations": null,
+    "citations": [
+      {
+        "blockId": "s1",
+        "quote": "The search in Listing 1.1 halves the range on every step."
+      }
+    ]
+  },
+  "note": "synthetic.epub, section 1.2, selection “halves the range on every step”"
+}
