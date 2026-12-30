@@ -47,6 +47,23 @@ export const CatchMeUpAnswer = z.object({
 })
 export type CatchMeUpAnswer = z.infer<typeof CatchMeUpAnswer>
 
+export const ExplainMode = z.enum(['simplify', 'analogy', 'example', 'prerequisites', 'equation'])
+export type ExplainMode = z.infer<typeof ExplainMode>
+
+/** Cite the selected text separately from any generated comparison or worked example. */
+export const ExplainSelectionAnswer = z.object({
+  mode: ExplainMode,
+  explanation: CitedPart.shape.text,
+  illustration: CitedPart.shape.text.nullable(),
+  limitations: z.string().trim().min(1).max(500).nullable(),
+  citations: CitedPart.shape.citations,
+}).refine(({ mode, illustration }) => (mode === 'analogy' || mode === 'example') === (illustration !== null), {
+  message: 'Only analogy and example require an illustration.',
+}).refine(({ mode, limitations }) => mode !== 'analogy' || limitations !== null, {
+  message: 'An analogy must explain where the comparison breaks down.',
+})
+export type ExplainSelectionAnswer = z.infer<typeof ExplainSelectionAnswer>
+
 /** Every model output schema, by name. The gateway resolves `schemaName` through this map (§9). */
 export const SCHEMAS = {
   IndexerOutput,
@@ -54,6 +71,7 @@ export const SCHEMAS = {
   BookSummary,
   BookChatAnswer,
   CatchMeUpAnswer,
+  ExplainSelectionAnswer,
   VisualPlan,
   // Transient planner output. Only the plain VisualPlan enters the plan store.
   IllustratedPlan: VisualPlan.safeExtend({
@@ -85,6 +103,7 @@ export const SchemaName = z.enum([
   'BookSummary',
   'BookChatAnswer',
   'CatchMeUpAnswer',
+  'ExplainSelectionAnswer',
   'VisualPlan',
   'IllustratedPlan',
   'GraphSource',
@@ -114,6 +133,7 @@ export const RoleName = z.enum([
   'book-summary',
   'book-chat',
   'catch-me-up',
+  'explain-selection',
   'planner',
   'extractor.graph',
   'extractor.mermaid',
@@ -176,6 +196,7 @@ export const ROLES = checkRoles({
     schemas: ['BookSummary'],
   },
   'book-chat': { tier: 'standard', effort: 'medium', schemas: ['BookChatAnswer'] },
+  'explain-selection': { tier: 'standard', effort: 'medium', schemas: ['ExplainSelectionAnswer'] },
   'catch-me-up': { tier: 'standard', effort: 'medium', schemas: ['CatchMeUpAnswer'] },
   planner: {
     tier: 'standard',

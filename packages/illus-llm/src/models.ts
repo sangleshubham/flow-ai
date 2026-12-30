@@ -111,6 +111,7 @@ export const DEFAULT_MODELS: ModelsConfig = {
     'book-summary': 'medium',
     'book-chat': 'medium',
     'catch-me-up': 'medium',
+    'explain-selection': 'medium',
     planner: 'medium',
     'extractor.graph': 'medium',
     'extractor.mermaid': 'medium',

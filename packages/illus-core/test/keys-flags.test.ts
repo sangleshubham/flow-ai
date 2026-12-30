@@ -120,6 +120,7 @@ describe('flags (§4)', () => {
       fastIllustrations: true,
       bookChat: true,
       catchMeUp: false,
+      explainThis: false,
     })
     expect(Object.keys(DEFAULT_FLAGS).sort()).toEqual([
       'animations',
@@ -127,6 +128,7 @@ describe('flags (§4)', () => {
       'catchMeUp',
       'conceptModels',
       'critic',
+      'explainThis',
       'fastIllustrations',
       'htmlFallback',
       'sceneAnimations',
@@ -134,6 +136,8 @@ describe('flags (§4)', () => {
       'tracer',
       'wholeBook',
     ])
+    expect(FLAG_OWNERS.explainThis).toBe('W9')
+    expect(resolveFlags({ explainThis: true })).toMatchObject({ explainThis: true, catchMeUp: false })
     expect(FLAG_OWNERS.catchMeUp).toBe('W9')
     expect(resolveFlags({ catchMeUp: true }).catchMeUp).toBe(true)
     expect(FLAG_OWNERS.wholeBook).toBe('W9')
