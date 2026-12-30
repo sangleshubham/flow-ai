@@ -1,0 +1,34 @@
+{
+  "key": "25fecb651ce0e68563c5e7087ac9d67a7d97c85c2eddbd938e8f4ebd012c94ac",
+  "source": "handwritten",
+  "role": "teach-feedback",
+  "promptVersion": "1.0.0",
+  "model": "gpt-6.2-sol",
+  "effort": "medium",
+  "schemaName": "TeachFeedbackAnswer",
+  "note": "Section 3.1, first paragraph / unclear and missing",
+  "data": {
+    "items": [
+      {
+        "ideaId": "signal",
+        "category": "unclear",
+        "answerSpan": "It sends them to keep things going.",
+        "feedback": "What do the heartbeats tell followers about the leader?",
+        "citation": {
+          "blockId": "t1",
+          "quote": "The leader sends heartbeats so that followers know it is still alive."
+        }
+      },
+      {
+        "ideaId": "election",
+        "category": "missing",
+        "answerSpan": null,
+        "feedback": "Add what the follower does when it stops receiving heartbeats.",
+        "citation": {
+          "blockId": "t1",
+          "quote": "When a follower misses heartbeats it starts an election for a new term."
+        }
+      }
+    ]
+  }
+}

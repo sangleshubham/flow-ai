@@ -1,0 +1,34 @@
+{
+  "key": "51d25dab8779dfaf3dc6ad5a019d1174a5edeb7cff70d23a9c3c8fe90eccb250",
+  "source": "handwritten",
+  "role": "teach-feedback",
+  "promptVersion": "1.0.0",
+  "model": "gpt-6.2-sol",
+  "effort": "medium",
+  "schemaName": "TeachFeedbackAnswer",
+  "note": "Section 3.1, first paragraph / missing and missing",
+  "data": {
+    "items": [
+      {
+        "ideaId": "signal",
+        "category": "missing",
+        "answerSpan": null,
+        "feedback": "Try explaining what followers learn from a heartbeat.",
+        "citation": {
+          "blockId": "t1",
+          "quote": "The leader sends heartbeats so that followers know it is still alive."
+        }
+      },
+      {
+        "ideaId": "election",
+        "category": "missing",
+        "answerSpan": null,
+        "feedback": "Add what the follower does when it stops receiving heartbeats.",
+        "citation": {
+          "blockId": "t1",
+          "quote": "When a follower misses heartbeats it starts an election for a new term."
+        }
+      }
+    ]
+  }
+}
