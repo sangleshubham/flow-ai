@@ -1,4 +1,8 @@
-export { selectionSpan, trackPage } from './readingMemory.ts'
+export {
+  selectionSpan,
+  selectionTextRange,
+  trackPage,
+} from './readingMemory.ts'
 export type { PageEvent, PageState } from './readingMemory.ts'
 
 // Public API of @illus/reader-bridge. Owner: W9. Nothing else may be imported from outside this package.
@@ -11,3 +15,4 @@ export type {
 } from './bridge.ts'
 export { quoteRange } from './range.ts'
 export { compareRecapPoints, createRecapMapper } from './recap.ts'
+export { resolveExplainSelection, explainSourceCfi } from './explain.ts'

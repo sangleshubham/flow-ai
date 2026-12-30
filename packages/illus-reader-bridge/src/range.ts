@@ -1,11 +1,11 @@
-import { findQuote } from '@illus/core'
+import { findQuote, normalizeText, originalRange } from '@illus/core'
 
 const SKIP = 'script,style,nav,head,template,noscript,annotation,annotation-xml,[epub\\:type="backlink"]'
 const BLOCKS = 'p,li,td,th,div,pre,blockquote,aside,figcaption,caption,h1,h2,h3,h4,h5,h6'
 interface Offset { node: Text; offset: number }
 
 /** Grounding's normalization/offset map over included DOM text, bounded by one indexed block. */
-export function quoteRange(blockRange: Range, quote: string): Range | null {
+export function quoteRange(blockRange: Range, quote: string, throughQuote?: string): Range | null {
   const root = blockRange.commonAncestorContainer
   const doc = root.ownerDocument!
   const walker = doc.createTreeWalker(root, 5)
@@ -34,7 +34,9 @@ export function quoteRange(blockRange: Range, quote: string): Range | null {
       offsets.push({ node: part, offset: i })
     }
   }
-  const match = findQuote(text, quote)
+  const match = throughQuote === undefined
+    ? findQuote(text, quote)
+    : matchAt(text, quote, throughQuote)
   const from = match && offsets[match.start]
   const last = match && offsets[match.end - 1]
   if (!from || !last) return null
@@ -42,4 +44,14 @@ export function quoteRange(blockRange: Range, quote: string): Range | null {
   range.setStart(from.node, from.offset)
   range.setEnd(last.node, last.offset + 1)
   return range
+}
+
+// An indexed prefix distinguishes repeated quotations, even across inline markup.
+function matchAt(text: string, quote: string, throughQuote: string) {
+  const normalized = normalizeText(text)
+  const prefix = normalizeText(throughQuote).text
+  const expected = normalizeText(quote).text
+  if (!expected || !prefix.endsWith(expected) || !normalized.text.startsWith(prefix))
+    return null
+  return originalRange(normalized, prefix.length - expected.length, prefix.length)
 }

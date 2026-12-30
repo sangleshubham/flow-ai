@@ -47,3 +47,7 @@ For Catch Me Up, pass each focused viewport, explicit forward intent, and
 interruption into `trackPage(previous, event)`. Only a matched relocation
 after five seconds of active dwell emits a `span`. `selectionSpan(range, toCfi)` converts an ordered DOM Range to two point CFIs without changing the
 selection. Neither function persists anything or opens the Illustrate pane.
+
+## Explain this
+
+Use `selectionTextRange(range)` to snapshot an ordered selection with character endpoints. Pass its CFI, exact text and the indexed blocks in reading order to `resolveExplainSelection(contents, cfi, text, blocks)`. This checks the live document and returns exclusive offsets into each block’s indexed text. It rejects stale, unindexed and ambiguous selections. `explainSourceCfi(document, citation)` checks the quote and its original offsets before jumping, even if two sentences have the same text (§14).
