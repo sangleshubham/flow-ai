@@ -363,7 +363,7 @@ export async function structuralResources(
     log: repos.llmLog,
   })
   if (active?.book === book && active.bookId === bookId)
-    return { blocks: active.blocks, llm }
+    return { blocks: active.blocks, sections: active.sections, llm }
 
   for await (const progress of indexBookStructure(book, repos, { bookId })) {
     signal.throwIfAborted()
@@ -375,6 +375,7 @@ export async function structuralResources(
   ])
   return {
     blocks: readingOrder(sections, rows).bySection.flat(),
+    sections,
     llm,
   }
 }
