@@ -275,3 +275,17 @@ it('aborts on navigation, backgrounding or close, ignoring delayed speech', asyn
     expect(props.onCheck).not.toHaveBeenCalled()
   }
 })
+
+it('skips the crashing availability probe in Chromium headless shell even with a desktop user agent', async () => {
+  const { Recognition } = mockSpeech()
+  vi.stubGlobal('navigator', {
+    language: 'en-US',
+    userAgent: 'Chrome/153',
+    userAgentData: { brands: [{ brand: 'HeadlessChrome', version: '153' }] },
+  })
+  setup({ stage: 'writing', question })
+  expect(
+    await screen.findByText(/type or use.*keyboard dictation/i),
+  ).toBeTruthy()
+  expect(Recognition.available).not.toHaveBeenCalled()
+})
