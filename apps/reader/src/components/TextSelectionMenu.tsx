@@ -59,12 +59,17 @@ export const TextSelectionMenu: React.FC<TextSelectionMenuProps> = ({
 
   const [target, setTarget] = useState<ExplainTarget>()
   const dismiss = useCallback(() => setTarget(undefined), [])
-  const flags = useSnapshot(pane).preferences.flags
+  const snapshot = useSnapshot(pane)
+  const flags = snapshot.preferences.flags
+  const guest = useGuest()
   const explain =
-    !useGuest() &&
-    flags.explainThis &&
+    !guest && flags.explainThis && settings.enableTextSelectionMenu !== false
+  const practice =
+    !guest &&
+    flags.teachItBack &&
+    !snapshot.practicing &&
     settings.enableTextSelectionMenu !== false
-  const [selection, setSelection] = useTextSelection(win, explain)
+  const [selection, setSelection] = useTextSelection(win, explain || practice)
   useEffect(() => {
     if (target && (!explain || selection || annotationRange)) dismiss()
   }, [target, explain, selection, annotationRange, dismiss])
@@ -126,6 +131,7 @@ export const TextSelectionMenu: React.FC<TextSelectionMenuProps> = ({
       tab={tab}
       range={range as Range}
       onExplain={explain ? setTarget : undefined}
+      practice={practice}
       anchorRect={anchorRect}
       containerRect={el.parentElement!.getBoundingClientRect()}
       viewRect={el.getBoundingClientRect()}
@@ -158,6 +164,7 @@ interface TextSelectionMenuRendererProps {
   viewRect: DOMRect
   text: string
   forward: boolean
+  practice: boolean
   onExplain?: (target: ExplainTarget) => void
   hide: () => void
 }
@@ -170,6 +177,7 @@ const TextSelectionMenuRenderer: React.FC<TextSelectionMenuRendererProps> = ({
   forward,
   text,
   onExplain,
+  practice,
   hide,
 }) => {
   const memory = useReadingMemory(tab)
@@ -328,6 +336,22 @@ const TextSelectionMenuRenderer: React.FC<TextSelectionMenuRendererProps> = ({
             }}
           >
             Explain
+          </button>
+        )}
+        {!annotate && practice && (
+          <button
+            type="button"
+            className="text-primary hover:bg-surface-variant mb-2 w-full rounded px-2 py-2 text-sm font-medium"
+            onClick={() => {
+              const selected = selectionTextRange(range)
+              tab.rendition?.emit('illus:practice', {
+                cfi: tab.rangeToCfi(selected),
+                selection: selected.toString(),
+              })
+              hide()
+            }}
+          >
+            Teach it back
           </button>
         )}
         {!annotate && memory?.status === 'ready' && (
