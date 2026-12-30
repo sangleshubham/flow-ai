@@ -75,10 +75,33 @@ test('Explain replays only the chosen perspectives and returns to a backward sel
   })
   await expect(button(page, 'Open Illustrate')).toBeVisible()
   await selectBackwards(page)
+  const selected = await page
+    .locator('.epub-view iframe')
+    .first()
+    .evaluate((frame: HTMLIFrameElement) => {
+      const rect = frame
+        .contentWindow!.getSelection()!
+        .getRangeAt(0)
+        .getBoundingClientRect()
+      const offset = frame.getBoundingClientRect()
+      return {
+        left: offset.left + rect.left,
+        right: offset.left + rect.right,
+        top: offset.top + rect.top,
+        bottom: offset.top + rect.bottom,
+      }
+    })
   expect(requests).toHaveLength(0)
   await button(page, 'Explain').press('Enter')
   await expect(card(page).locator('blockquote')).toHaveText(phrase)
   await expect(card(page)).toContainText('Each step rules out half')
+  const box = (await card(page).boundingBox())!
+  expect(
+    box.x >= selected.right ||
+      box.x + box.width <= selected.left ||
+      box.y >= selected.bottom ||
+      box.y + box.height <= selected.top,
+  ).toBe(true)
   expect(requests).toHaveLength(1)
   const first = JSON.parse(requests[0]!)
   expect(first).toMatchObject({
