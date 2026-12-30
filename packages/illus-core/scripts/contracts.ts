@@ -99,6 +99,10 @@ async function typedocReference(): Promise<string> {
 /** Contract history. Each amendment names its ADR; add the newest first. */
 const CHANGELOG = `## Changelog
 
+### v1.7 (2026-12-30, [ADR 0075](adr/0075-explain-this.md))
+
+- The opt-in \`explainThis\` flag enables a selection action. The \`explain-selection\` role returns \`ExplainSelectionAnswer\` with an \`ExplainMode\`, quoted evidence and separate fields for generated illustrations and limitations.
+
 ### v1.6 (2026-12-29, [ADR 0074](adr/0074-catch-me-up.md))
 
 - The opt-in \`catchMeUp\` flag enables local reading memory. The \`catch-me-up\` role returns \`CatchMeUpAnswer\` with up to three cited points and one cited key idea. An empty list and null key idea indicate insufficient evidence.

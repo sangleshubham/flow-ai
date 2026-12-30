@@ -29,7 +29,7 @@ import {
   TemplateIR,
   TimelineIR,
 } from '../schemas/ir.ts'
-import { BookChatAnswer, CatchMeUpAnswer, LlmRequest, LlmResponse } from '../schemas/llm.ts'
+import { BookChatAnswer, CatchMeUpAnswer, ExplainSelectionAnswer, LlmRequest, LlmResponse } from '../schemas/llm.ts'
 import { PlanItem, PlanRecord, VisualPlan } from '../schemas/plan.ts'
 import { ThemeTokens } from '../schemas/ports.ts'
 import { CriticReport, ValidationReport } from '../schemas/quality.ts'
@@ -128,6 +128,15 @@ export const make = {
     CatchMeUpAnswer.parse({
       points: [{ text: 'The leader handles client requests.', citations: [{ ...Q.request, blockId: 'r1' }] }],
       keyIdea: { text: 'Clients send requests to the leader.', citations: [{ ...Q.request, blockId: 'r1' }] },
+      ...o,
+    }),
+  explainSelectionAnswer: (o: Partial<ExplainSelectionAnswer> = {}) =>
+    ExplainSelectionAnswer.parse({
+      mode: 'simplify',
+      explanation: 'Clients send their requests to the leader.',
+      illustration: null,
+      limitations: null,
+      citations: [{ ...Q.request, blockId: 's1' }],
       ...o,
     }),
   bookMeta: (o: Partial<BookMeta> = {}) =>

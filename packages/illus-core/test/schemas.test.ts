@@ -35,6 +35,7 @@ const FACTORY_SCHEMAS: [keyof typeof make, string][] = [
   ['bookSummary', 'BookSummary'],
   ['bookChatAnswer', 'BookChatAnswer'],
   ['catchMeUpAnswer', 'CatchMeUpAnswer'],
+  ['explainSelectionAnswer', 'ExplainSelectionAnswer'],
   ['bookMeta', 'BookMeta'],
   ['sectionIndexOutput', 'SectionIndexOutput'],
   ['sectionIndex', 'SectionIndex'],
@@ -105,7 +106,7 @@ describe('factories and schema round-trip', () => {
       'TemplateEvidence', 'ChartFn', 'ChartSeries', 'MathTerm', 'TimelineLane', 'TimelineEvent', 'IR',
       'Target', 'HighlightTone', 'Action', 'ValueRef', 'HeapObj', 'PatchOp', 'ValidationLayer',
       'ValidationIssue', 'LlmOutcome', 'SchemaName', 'RoleName', 'LlmImage', 'LlmUsage', 'LlmErrorCode',
-      'FlagName', 'FlagOverrides',
+      'FlagName', 'FlagOverrides', 'ExplainMode',
     ])
     const missing = Object.entries(exported)
       .filter(([name, v]) => v instanceof z.ZodType && !covered.has(name) && !parts.has(name))
@@ -147,6 +148,26 @@ describe('role and schema registries', () => {
 
 describe('schema limits from the spec', () => {
   const longQuote = Array.from({ length: 31 }, (_, i) => `w${i}`).join(' ')
+
+  it('requires a cited explanation with generated details separated from the book', () => {
+    expect(roleAllowsSchema('explain-selection', 'ExplainSelectionAnswer')).toBe(true)
+    expect(roleAllowsSchema('explain-selection', 'BookChatAnswer')).toBe(false)
+    const base = make.explainSelectionAnswer()
+    const accepts = (fields: object) => core.ExplainSelectionAnswer.safeParse({ ...base, ...fields }).success
+    for (const mode of ['simplify', 'prerequisites', 'equation']) {
+      expect(accepts({ mode })).toBe(true)
+      expect(accepts({ mode, illustration: 'Invented' })).toBe(false)
+    }
+    const illustration = 'Starting with 16 places, then 8, then 4.'
+    expect(accepts({ mode: 'example', illustration })).toBe(true)
+    expect(accepts({ mode: 'analogy', illustration, limitations: 'Only the counts correspond.' })).toBe(true)
+    for (const invalid of [
+      { mode: 'other' }, { mode: 'example' }, { mode: 'analogy', illustration },
+      { mode: 'analogy', illustration, limitations: ' ' }, { mode: 'example', illustration: ' ' },
+      { explanation: ' ' }, { explanation: 'x'.repeat(1201) }, { limitations: 'x'.repeat(501) },
+      { citations: [] }, { citations: [{ blockId: 's1', quote: longQuote }] },
+    ]) expect(accepts(invalid)).toBe(false)
+  })
 
   it('requires a cited key idea alongside one to three cited recap points or abstains', () => {
     expect(roleAllowsSchema('catch-me-up', 'CatchMeUpAnswer')).toBe(true)
@@ -268,8 +289,8 @@ describe('schema limits from the spec', () => {
 })
 
 describe('contracts amendments (ADR 0008, ADR 0030)', () => {
-  it('reports version 1.6.0', () => {
-    expect(core.CONTRACTS_VERSION).toBe('1.6.0')
+  it('reports version 1.7.0', () => {
+    expect(core.CONTRACTS_VERSION).toBe('1.7.0')
   })
 
   it('grounds quotes in code blocks whatever their whitespace (code text keeps its layout)', () => {

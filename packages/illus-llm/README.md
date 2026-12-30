@@ -25,6 +25,8 @@ The `book-chat` role accepts a JSON body with `question`, `history` and `passage
 
 The [`catch-me-up` role](../../docs/prompts/catch-me-up.md) takes an empty prefix and a JSON body containing only clipped, aliased excerpts. For example, `call('catch-me-up', { prefix: '', body: JSON.stringify({ excerpts }) }, { signal })` uses standard tier and medium effort by default. Verify citations in `CatchMeUpAnswer` against the exact excerpts sent. The replay example covers the first three sentences of section 3.1 in `synthetic.epub`, ending at “still alive.”
 
+Use `call('explain-selection', { prefix: '', body: JSON.stringify({ mode, selection, excerpts }) }, { signal })` for one [selection explanation](../../docs/prompts/explain-selection.md) at standard tier and medium effort. Verify the mode and all quotations against the request, including one quote overlapping the selection. Display generated illustrations separately from the cited explanation.
+
 ## Public API: `@illus/llm/server` (Node only, imported by `apps/reader/src/server`)
 
 | Export                                                                         | What it does                                                                                                                                                                                                                                   |

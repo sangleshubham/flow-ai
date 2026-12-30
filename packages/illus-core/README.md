@@ -3,7 +3,7 @@
 The contracts every workstream builds against (spec §5, §9, §11–§13, §16): Zod schemas with `z.infer` types, ids, hashing, feature flags, cache keys, repository interfaces and the interfaces other workstreams implement. DOM-free; runs under plain Node.
 
 - Owner: W0 for `src/{schemas,ids,hash,flags,cache-keys,repos,testing}`; W3 owns `src/compile`, W6 `src/anim`, W10 `src/grounding` and `src/validate` (each fills its own `index.ts`, already re-exported from `src/index.ts`).
-- Contracts version: `CONTRACTS_VERSION` (1.6.0, ADR 0074). Reference: [`docs/contracts.md`](../../docs/contracts.md), regenerated with `pnpm contracts`.
+- Contracts version: `CONTRACTS_VERSION` (1.7.0, ADR 0075). Reference: [`docs/contracts.md`](../../docs/contracts.md), regenerated with `pnpm contracts`.
 - Changing a public type after the freeze needs an ADR and a version bump (§4).
 
 ## Entry points
@@ -21,6 +21,7 @@ Deep imports (`@illus/core/src/...`) are rejected by lint.
 - **Schemas** (`const X = z.object(...)`, `type X = z.infer<typeof X>`, same name for both):
   - Book chat (ADR 0073) uses `BookChatAnswer`. Every answer part requires cited text. An empty `parts` array indicates insufficient evidence.
   - Catch me up (ADR 0074) uses `CatchMeUpAnswer` for one to three cited points and a cited key idea. `CatchMeUpAnswer.parse({ points: [], keyIdea: null })` represents insufficient evidence. The `catchMeUp` flag defaults to off.
+  - Explain This ([ADR 0075](../../docs/adr/0075-explain-this.md)) adds `ExplainMode` and `ExplainSelectionAnswer`. The `explainThis` flag defaults to off. For example, `make.explainSelectionAnswer()` produces a cited Simplify response. Analogy and Example require a separate illustration, and Analogy also requires a limitation.
   - Book: `Block`, `BlockKind`, `SectionNode`, `CrossRef`, `BookMeta`, `BookSummary`, `IndexStatus`.
   - Index: `Evidence`, `SectionIndex`, `SectionIndexOutput`, `SectionIndexRecord`, `IndexerOutput`, `Concept`, `ConceptMerge`, `GlossaryOutput`.
   - Plans: `VisualKind`, `TemplateId`, `PlanItem`, `VisualPlan`, `PlanRecord`.

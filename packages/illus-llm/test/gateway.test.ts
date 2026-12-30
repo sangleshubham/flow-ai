@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+
 import { describe, expect, it } from 'vitest'
 
 import type { LlmRequest } from '@illus/core'
@@ -5,6 +7,7 @@ import { make } from '@illus/core/testing'
 
 import {
   DEFAULT_MODELS,
+  createPromptRegistry,
   ProviderError,
   loadModelsConfig,
   memoryFixtures,
@@ -96,6 +99,28 @@ const req = (o: Partial<LlmRequest> = {}): LlmRequest =>
 const session = { sub: 'A' }
 
 describe('gateway steps 1–8', () => {
+  it('authenticates selection explanations, records medium effort and rejects unsupported output', async () => {
+    const role = 'explain-selection'
+    const file = readFileSync(new URL('../../../docs/prompts/explain-selection.md', import.meta.url), 'utf8')
+    const prompts = createPromptRegistry({ 'explain-selection.md': file })
+    expect(prompts.get(role)).toMatchObject({ version: '1.0.0', schemas: ['ExplainSelectionAnswer'] })
+    const answer = make.explainSelectionAnswer()
+    const s = scripted(() => ok(answer), () => ok({ ...answer, citations: [] }))
+    const { gw, rows } = await setup({ ...s, prompts })
+    const request = req({
+      role,
+      schemaName: 'ExplainSelectionAnswer',
+      prefix: '',
+      body: JSON.stringify({ mode: 'simplify', selection: 'leader', excerpts: [{ blockId: 's1', text: answer.citations[0]!.quote }] }),
+    })
+    expect((await gw.handle(request, { sub: null })).status).toBe(401)
+    expect(s.calls).toHaveLength(0)
+    expect((await gw.handle(request, session)).body).toMatchObject({ ok: true, data: answer, usage: USAGE })
+    expect(s.calls[0]).toMatchObject({ effort: 'medium', strict: true })
+    expect((await rows()).at(-1)).toMatchObject({ role, effort: 'medium' })
+    expect((await gw.handle(request, session)).body).toMatchObject({ ok: false, code: 'schema' })
+  })
+
   it('authenticates recaps and applies the medium effort and usage controls', async () => {
     const s = scripted(() => ok({ points: [], keyIdea: null }))
     const { gw, rows } = await setup(s)
