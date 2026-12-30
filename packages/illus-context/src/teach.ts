@@ -200,7 +200,10 @@ export function verifyTeachFeedback(
       !idea ||
       idea.citation.blockId !== blockId ||
       idea.citation.quote !== quote ||
-      (item.answerSpan !== null && !answer.includes(item.answerSpan))
+      (item.answerSpan !== null && !answer.includes(item.answerSpan)) ||
+      // Identical quotations supply no evidence of disagreement.
+      (item.category === 'contradicted' && item.answerSpan === quote) ||
+      (item.category === 'missing' && answer.includes(quote))
     )
       throw new Error(INVALID_FEEDBACK)
     const p = passages[excerpts.findIndex((e) => e.blockId === blockId)]!
