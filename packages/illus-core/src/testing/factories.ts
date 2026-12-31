@@ -29,7 +29,7 @@ import {
   TemplateIR,
   TimelineIR,
 } from '../schemas/ir.ts'
-import { LlmRequest, LlmResponse } from '../schemas/llm.ts'
+import { BookChatAnswer, CatchMeUpAnswer, ExplainSelectionAnswer, TeachPromptAnswer, TeachFeedbackAnswer, LlmRequest, LlmResponse } from '../schemas/llm.ts'
 import { PlanItem, PlanRecord, VisualPlan } from '../schemas/plan.ts'
 import { ThemeTokens } from '../schemas/ports.ts'
 import { CriticReport, ValidationReport } from '../schemas/quality.ts'
@@ -117,6 +117,44 @@ export const make = {
     BookSummary.parse({
       summary: 'A short example book about how servers keep a replicated log consistent.',
       conventions: ['Code listings are in Go.'],
+      ...o,
+    }),
+  bookChatAnswer: (o: Partial<BookChatAnswer> = {}) =>
+    BookChatAnswer.parse({
+      parts: [{ text: 'The leader handles client requests.', citations: [Q.request] }],
+      ...o,
+    }),
+  catchMeUpAnswer: (o: Partial<CatchMeUpAnswer> = {}) =>
+    CatchMeUpAnswer.parse({
+      points: [{ text: 'The leader handles client requests.', citations: [{ ...Q.request, blockId: 'r1' }] }],
+      keyIdea: { text: 'Clients send requests to the leader.', citations: [{ ...Q.request, blockId: 'r1' }] },
+      ...o,
+    }),
+  explainSelectionAnswer: (o: Partial<ExplainSelectionAnswer> = {}) =>
+    ExplainSelectionAnswer.parse({
+      mode: 'simplify',
+      explanation: 'Clients send their requests to the leader.',
+      illustration: null,
+      limitations: null,
+      citations: [{ ...Q.request, blockId: 's1' }],
+      ...o,
+    }),
+  teachPromptAnswer: (o: Partial<TeachPromptAnswer> = {}) =>
+    TeachPromptAnswer.parse({
+      topic: 'Client requests',
+      question: 'Who handles client requests?',
+      ideas: [{ id: 'leader', idea: 'The leader handles requests.', citation: { ...Q.request, blockId: 't1' } }],
+      ...o,
+    }),
+  teachFeedbackAnswer: (o: Partial<TeachFeedbackAnswer> = {}) =>
+    TeachFeedbackAnswer.parse({
+      items: [{
+        ideaId: 'leader',
+        category: 'supported',
+        feedback: 'You identified the leader.',
+        answerSpan: 'The leader',
+        citation: { ...Q.request, blockId: 't1' },
+      }],
       ...o,
     }),
   bookMeta: (o: Partial<BookMeta> = {}) =>

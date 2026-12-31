@@ -25,3 +25,29 @@ export {
   renderSection,
   sectionPath,
 } from './format.ts'
+export {
+  replayChatCitations,
+  selectChatPassages,
+  verifyChatAnswer,
+} from './chat.ts'
+export type { ChatPassage, ChatCitation, VerifiedChatPart } from './chat.ts'
+export {
+  buildRecapRequest,
+  selectRecapPassages,
+  verifyRecapAnswer,
+} from './recap.ts'
+export type { RecapPassage, VerifiedRecapPart } from './recap.ts'
+export {
+  buildExplainRequest,
+  selectExplainPassages,
+  verifyExplainAnswer,
+} from './explain.ts'
+export type { ExplainPassage } from './explain.ts'
+export {
+  buildTeachFeedbackRequest,
+  buildTeachPromptRequest,
+  selectTeachPassages,
+  verifyTeachFeedback,
+  verifyTeachPrompt,
+} from './teach.ts'
+export type { TeachPassage, TeachCitation, VerifiedTeachItem } from './teach.ts'

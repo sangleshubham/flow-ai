@@ -1,6 +1,8 @@
+import { selectionSpan, selectionTextRange } from '@illus/reader-bridge'
 import { Overlay } from '@literal-ui/core'
 import clsx from 'clsx'
-import { useCallback, useRef, useState } from 'react'
+import dynamic from 'next/dynamic'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import FocusLock from 'react-focus-lock'
 import {
   MdCopyAll,
@@ -9,6 +11,7 @@ import {
   MdOutlineIndeterminateCheckBox,
   MdSearch,
 } from 'react-icons/md'
+import { v4 as uuid } from 'uuid'
 import { useSnapshot } from 'valtio'
 
 import { typeMap, colorMap } from '../annotation'
@@ -20,6 +23,10 @@ import {
   useTranslation,
   useTypography,
 } from '../hooks'
+import { useGuest } from '../hooks/useGuest'
+import type { ExplainTarget } from '../illustrate/explainRuntime'
+import { useReadingMemory } from '../illustrate/readingMemory'
+import { pane } from '../illustrate/state'
 import { BookTab } from '../models'
 import { isTouchScreen, scale } from '../platform'
 import { useSettings } from '../state'
@@ -28,6 +35,11 @@ import { copy, keys, last } from '../utils'
 import { Button, IconButton } from './Button'
 import { TextField } from './Form'
 import { layout, LayoutAnchorMode, LayoutAnchorPosition } from './base'
+
+const ExplainThis = dynamic(
+  () => import('../illustrate/ExplainThis').then((m) => m.ExplainThis),
+  { ssr: false },
+)
 
 interface TextSelectionMenuProps {
   tab: BookTab
@@ -38,25 +50,48 @@ export const TextSelectionMenu: React.FC<TextSelectionMenuProps> = ({
   const { rendition, annotationRange } = useSnapshot(tab)
   const [settings] = useSettings()
 
-  // `manager` is not reactive, so we need to use getter
+  // `manager` is not reactive, so we need to use getter. Its `views` only exist once the stage is attached.
   const view = useCallback(() => {
-    return rendition?.manager?.views._views[0]
+    return rendition?.manager?.views?._views[0]
   }, [rendition])
 
   const win = view()?.window
-  const [selection, setSelection] = useTextSelection(win)
+
+  const [target, setTarget] = useState<ExplainTarget>()
+  const dismiss = useCallback(() => setTarget(undefined), [])
+  const snapshot = useSnapshot(pane)
+  const flags = snapshot.preferences.flags
+  const guest = useGuest()
+  const explain =
+    !guest && flags.explainThis && settings.enableTextSelectionMenu !== false
+  const practice =
+    !guest &&
+    flags.teachItBack &&
+    !snapshot.practicing &&
+    settings.enableTextSelectionMenu !== false
+  const [selection, setSelection] = useTextSelection(win, explain || practice)
+  useEffect(() => {
+    if (target && (!explain || selection || annotationRange)) dismiss()
+  }, [target, explain, selection, annotationRange, dismiss])
 
   // If text selection menu is disabled, don't render it
   if (settings.enableTextSelectionMenu === false) {
     return null
   }
 
+  if (target && explain && !selection && !annotationRange)
+    return (
+      <ExplainThis key={target.requestId} target={target} dismiss={dismiss} />
+    )
+
   const el = view()?.element as HTMLElement
   if (!el) return null
 
   // it is possible that both `selection` and `tab.annotationRange`
   // are set when select end within an annotation
-  const range = selection?.getRangeAt(0) ?? annotationRange
+  const range = selection?.rangeCount
+    ? selection.getRangeAt(0)
+    : annotationRange
   if (!range) return null
 
   // prefer to display above the selection to avoid text selection helpers
@@ -73,13 +108,30 @@ export const TextSelectionMenu: React.FC<TextSelectionMenuProps> = ({
 
   const contents = range.cloneContents()
   const text = contents.textContent?.trim()
-  if (!text) return null
+  if (!text) {
+    if (!explain || !contents.querySelector('img,svg')) return null
+    return (
+      <button
+        type="button"
+        className="bg-surface text-on-surface shadow-1 absolute inset-x-2 bottom-2 z-50 rounded p-3 text-sm"
+        onClick={() => {
+          selection?.removeAllRanges()
+          setSelection(undefined)
+        }}
+      >
+        This image has no selectable notation. Select nearby text instead.
+        Dismiss
+      </button>
+    )
+  }
 
   return (
     // to reset inner state
     <TextSelectionMenuRenderer
       tab={tab}
       range={range as Range}
+      onExplain={explain ? setTarget : undefined}
+      practice={practice}
       anchorRect={anchorRect}
       containerRect={el.parentElement!.getBoundingClientRect()}
       viewRect={el.getBoundingClientRect()}
@@ -112,6 +164,8 @@ interface TextSelectionMenuRendererProps {
   viewRect: DOMRect
   text: string
   forward: boolean
+  practice: boolean
+  onExplain?: (target: ExplainTarget) => void
   hide: () => void
 }
 const TextSelectionMenuRenderer: React.FC<TextSelectionMenuRendererProps> = ({
@@ -122,8 +176,11 @@ const TextSelectionMenuRenderer: React.FC<TextSelectionMenuRendererProps> = ({
   viewRect,
   forward,
   text,
+  onExplain,
+  practice,
   hide,
 }) => {
+  const memory = useReadingMemory(tab)
   const setAction = useSetAction()
   const ref = useRef<HTMLInputElement>(null)
   const [width, setWidth] = useState(0)
@@ -252,6 +309,65 @@ const TextSelectionMenuRenderer: React.FC<TextSelectionMenuRendererProps> = ({
               />
             )}
           </div>
+        )}
+        {!annotate && onExplain && (
+          <button
+            type="button"
+            className="bg-primary text-on-primary mb-2 w-full rounded px-2 py-2 text-sm font-medium"
+            onClick={() => {
+              const selected = selectionTextRange(range)
+              // Anchor the card around all lines, independent of drag direction.
+              const bounds = selected.getBoundingClientRect()
+              onExplain({
+                tab,
+                bookId: tab.book.id,
+                page: tab.location?.start.cfi,
+                requestId: uuid(),
+                cfi: tab.rangeToCfi(selected),
+                selection: selected.toString(),
+                anchor: {
+                  left: viewRect.left + bounds.left,
+                  right: viewRect.left + bounds.right,
+                  top: viewRect.top + bounds.top,
+                  bottom: viewRect.top + bounds.bottom,
+                },
+              })
+              hide()
+            }}
+          >
+            Explain
+          </button>
+        )}
+        {!annotate && practice && (
+          <button
+            type="button"
+            className="text-primary hover:bg-surface-variant mb-2 w-full rounded px-2 py-2 text-sm font-medium"
+            onClick={() => {
+              const selected = selectionTextRange(range)
+              tab.rendition?.emit('illus:practice', {
+                cfi: tab.rangeToCfi(selected),
+                selection: selected.toString(),
+              })
+              hide()
+            }}
+          >
+            Teach it back
+          </button>
+        )}
+        {!annotate && memory?.status === 'ready' && (
+          <button
+            type="button"
+            className="text-primary hover:bg-surface-variant mb-2 w-full rounded px-2 py-2 text-sm font-medium"
+            onClick={() => {
+              const span = selectionSpan(range, (point) =>
+                tab.rangeToCfi(point),
+              )
+              void memory.mark(span, text)
+              hide()
+            }}
+          >
+            Read up to here
+          </button>
         )}
         <div className="space-y-2">
           {keys(typeMap).map((type) => (

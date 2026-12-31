@@ -1,5 +1,6 @@
 import { useEventListener } from '@literal-ui/hooks'
 import clsx from 'clsx'
+import dynamic from 'next/dynamic'
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { FiChevronLeft, FiChevronRight, FiCornerUpLeft } from 'react-icons/fi'
 import { MdChevronRight, MdWebAsset } from 'react-icons/md'
@@ -19,6 +20,7 @@ import {
   useTranslation,
   useTypography,
 } from '../hooks'
+import { useRecapEnabled, useTrackReading } from '../illustrate/readingMemory'
 import { BookTab, reader, useReaderSnapshot } from '../models'
 import { isTouchScreen } from '../platform'
 import { updateCustomStyle } from '../styles'
@@ -32,6 +34,11 @@ import { Tab } from './Tab'
 import { TextSelectionMenu } from './TextSelectionMenu'
 import { DropZone, SplitView, useDndContext, useSplitViewItem } from './base'
 import * as pages from './pages'
+
+const CatchMeUp = dynamic(
+  () => import('../illustrate/CatchMeUp').then((m) => m.CatchMeUp),
+  { ssr: false },
+)
 
 function handleKeyDown(tab?: BookTab) {
   return (e: KeyboardEvent) => {
@@ -208,6 +215,7 @@ interface BookPaneProps {
 
 function BookPane({ tab, onMouseDown }: BookPaneProps) {
   const ref = useRef<HTMLDivElement>(null)
+  useTrackReading(tab)
   const prevSize = useRef(0)
   const typography = useTypography(tab)
   const { dark } = useColorScheme()
@@ -420,6 +428,7 @@ interface ReaderPaneHeaderProps {
   tab: BookTab
 }
 const ReaderPaneHeader: React.FC<ReaderPaneHeaderProps> = ({ tab }) => {
+  const recapEnabled = useRecapEnabled()
   const { location, currentNavItem } = useSnapshot(tab)
   const navPath = tab.getNavPath(currentNavItem as typeof tab.currentNavItem)
 
@@ -433,6 +442,7 @@ const ReaderPaneHeader: React.FC<ReaderPaneHeaderProps> = ({ tab }) => {
           </span>
         ))}
       </div>
+      {recapEnabled && <CatchMeUp tab={tab} />}
       {location && (
         <span className="shrink-0">
           {location.start.displayed.page} / {location.start.displayed.total}

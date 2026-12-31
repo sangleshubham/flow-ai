@@ -33,6 +33,8 @@ export default {
   'typography.page_view': 'ページ表示',
   'typography.page_view.single_page': '片ページ',
   'typography.page_view.double_page': '見開きページ',
+  'typography.default_font': 'デフォルト',
+  'typography.custom_font': 'カスタムフォント',
   'typography.font_family': 'フォントファミリー',
   'typography.font_size': 'フォントサイズ',
   'typography.font_weight': 'フォントウェイト',

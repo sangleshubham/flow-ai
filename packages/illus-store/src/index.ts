@@ -6,3 +6,5 @@ export { CACHE_FILE_FORMAT, CACHE_FILE_VERSION, CacheFile, collectCache, exportC
 export type { ImportSummary } from './cache-file.ts'
 export { STORAGE_BUDGET_BYTES, enforceStorageBudget, requestPersistence } from './storage.ts'
 export type { EvictionResult, StorageLike } from './storage.ts'
+export { advanceMemory, clearBookMemory, emptyMemory, freezeSession, markMemory, readingStore, recapSpans } from './reading.ts'
+export type { ReadingRecord, ReadingSpan, SavedQuestion } from './reading.ts'

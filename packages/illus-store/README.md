@@ -43,3 +43,12 @@ Copy the latest entry of `SCHEMA_VERSIONS` to `n + 1`, change it, and add a test
 ## Scripts
 
 - `pnpm lint` · `pnpm typecheck` · `pnpm test`
+
+## Catch Me Up
+
+`readingStore(db, localId, edition)` keeps the previous and current sessions
+in settings. On reopen, apply `freezeSession(await store.read())` before
+recording new turns. `store.save(next)` and `store.clear(revision)` return
+`null` on conflict. Reload the latest state before accepting another change.
+Questions are separate, per-account settings. `clearBookMemory(db, ids)`
+removes all editions of deleted library items. Cache exports omit settings.

@@ -1,7 +1,7 @@
 // Role and schema registries plus the /api/llm wire contract (§9).
 import { z } from 'zod'
 
-import { ReasoningEffort } from './common.ts'
+import { maxWords, ReasoningEffort } from './common.ts'
 import type { Tier } from './common.ts'
 import { AnimationIR } from './animation.ts'
 import { BookSummary } from './book.ts'
@@ -24,11 +24,90 @@ import { TemplateId, VisualPlan } from './plan.ts'
 import { CriticReport } from './quality.ts'
 import { Translation } from './trace.ts'
 
+const CitedPart = z.object({
+  text: z.string().trim().min(1).max(1200),
+  citations: z.array(z.object({
+    blockId: z.string().trim().min(1).max(512),
+    quote: maxWords(30).trim().min(1).max(500),
+  })).min(1).max(4),
+})
+
+/** Book chat abstains with an empty parts array. The reader verifies each quote against the supplied passages. */
+export const BookChatAnswer = z.object({ parts: z.array(CitedPart).max(8) })
+export type BookChatAnswer = z.infer<typeof BookChatAnswer>
+
+const RecapPoint = CitedPart.extend({ text: z.string().trim().min(1).max(500) })
+
+/** Each point and the key idea cite clipped excerpts. Empty points with a null key idea signal insufficient evidence. */
+export const CatchMeUpAnswer = z.object({
+  points: z.array(RecapPoint).max(3),
+  keyIdea: RecapPoint.nullable(),
+}).refine(({ points, keyIdea }) => (points.length === 0) === (keyIdea === null), {
+  message: 'A recap needs both points and a key idea, or neither.',
+})
+export type CatchMeUpAnswer = z.infer<typeof CatchMeUpAnswer>
+
+export const ExplainMode = z.enum(['simplify', 'analogy', 'example', 'prerequisites', 'equation'])
+export type ExplainMode = z.infer<typeof ExplainMode>
+
+/** Cite the selected text separately from any generated comparison or worked example. */
+export const ExplainSelectionAnswer = z.object({
+  mode: ExplainMode,
+  explanation: CitedPart.shape.text,
+  illustration: CitedPart.shape.text.nullable(),
+  limitations: z.string().trim().min(1).max(500).nullable(),
+  citations: CitedPart.shape.citations,
+}).refine(({ mode, illustration }) => (mode === 'analogy' || mode === 'example') === (illustration !== null), {
+  message: 'Only analogy and example require an illustration.',
+}).refine(({ mode, limitations }) => mode !== 'analogy' || limitations !== null, {
+  message: 'An analogy must explain where the comparison breaks down.',
+})
+export type ExplainSelectionAnswer = z.infer<typeof ExplainSelectionAnswer>
+
+const TeachId = z.string().trim().min(1).max(32)
+const TeachCitation = CitedPart.shape.citations.element
+
+/** An empty question, topic and guide together indicate there is no teachable claim. */
+export const TeachPromptAnswer = z.object({
+  topic: z.string().trim().max(120),
+  question: z.string().trim().max(400),
+  ideas: z.array(z.object({
+    id: TeachId,
+    idea: z.string().trim().min(1).max(400),
+    citation: TeachCitation,
+  })).max(3),
+}).refine(({ question, topic, ideas }) =>
+  ideas.length ? !!question && !!topic && new Set(ideas.map((i) => i.id)).size === ideas.length : !question && !topic,
+  { message: 'Provide one question, a topic and distinct ideas, or abstain.' },
+)
+export type TeachPromptAnswer = z.infer<typeof TeachPromptAnswer>
+
+/** A missing idea has no reader quotation. All other categories need an exact answer span. */
+export const TeachFeedbackAnswer = z.object({
+  items: z.array(z.object({
+    ideaId: TeachId,
+    category: z.enum(['supported', 'contradicted', 'missing', 'unclear', 'unverified']),
+    feedback: z.string().trim().min(1).max(500),
+    answerSpan: z.string().trim().min(1).max(3000).nullable(),
+    citation: TeachCitation,
+  }).refine(({ category, answerSpan }) => (category === 'missing') === (answerSpan === null), {
+    message: 'Only an omission has no answer span.',
+  })).min(1).max(3),
+}).refine(({ items }) => new Set(items.map((i) => i.ideaId)).size === items.length, {
+  message: 'Assess each idea once.',
+})
+export type TeachFeedbackAnswer = z.infer<typeof TeachFeedbackAnswer>
+
 /** Every model output schema, by name. The gateway resolves `schemaName` through this map (§9). */
 export const SCHEMAS = {
   IndexerOutput,
   GlossaryOutput,
   BookSummary,
+  BookChatAnswer,
+  CatchMeUpAnswer,
+  ExplainSelectionAnswer,
+  TeachPromptAnswer,
+  TeachFeedbackAnswer,
   VisualPlan,
   // Transient planner output. Only the plain VisualPlan enters the plan store.
   IllustratedPlan: VisualPlan.safeExtend({
@@ -58,6 +137,11 @@ export const SchemaName = z.enum([
   'IndexerOutput',
   'GlossaryOutput',
   'BookSummary',
+  'BookChatAnswer',
+  'CatchMeUpAnswer',
+  'ExplainSelectionAnswer',
+  'TeachPromptAnswer',
+  'TeachFeedbackAnswer',
   'VisualPlan',
   'IllustratedPlan',
   'GraphSource',
@@ -85,6 +169,11 @@ export const RoleName = z.enum([
   'indexer',
   'glossary',
   'book-summary',
+  'book-chat',
+  'catch-me-up',
+  'explain-selection',
+  'teach-prompt',
+  'teach-feedback',
   'planner',
   'extractor.graph',
   'extractor.mermaid',
@@ -146,6 +235,11 @@ export const ROLES = checkRoles({
     effort: 'medium',
     schemas: ['BookSummary'],
   },
+  'book-chat': { tier: 'standard', effort: 'medium', schemas: ['BookChatAnswer'] },
+  'explain-selection': { tier: 'standard', effort: 'medium', schemas: ['ExplainSelectionAnswer'] },
+  'teach-prompt': { tier: 'standard', effort: 'medium', schemas: ['TeachPromptAnswer'] },
+  'teach-feedback': { tier: 'standard', effort: 'medium', schemas: ['TeachFeedbackAnswer'] },
+  'catch-me-up': { tier: 'standard', effort: 'medium', schemas: ['CatchMeUpAnswer'] },
   planner: {
     tier: 'standard',
     escalationTier: 'deep',

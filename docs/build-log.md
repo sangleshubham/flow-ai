@@ -221,3 +221,35 @@ Only Shubham can do these:
 - Gate: lint ✓ typecheck ✓ test ✓ (43/43, forced, on main) · e2e ✓ (reader 14 in T8's worktree, whose tree is identical to main; on main, the reader e2e web server could not build while `pnpm dev` held `apps/reader/.next`). No live model calls.
 - ADR 0045 (accepted) also records abort-on-cancel, which changes §15.
 - Follow-ups: no replay fixture covers a generated animator call (synthetic e2e pins `animations: false`). Saved preferences keep old `false` flags, so turn on Templates and Animations in Illustrate settings. Live check on a Replication chapter is still to do.
+
+## Ask book — 2026-12-29
+
+Four agents implemented [the plan](book-chat-plan.md). W0/W2 registered the model role and replay example, W3 implemented retrieval and quote checks, and two W9 agents built the panel and reader integration. The orchestrator merged `ws/chat-role`, `ws/chat-context`, `ws/chat-ui` and `ws/chat-runtime` in an isolated checkout based on `0d52cb5`. [ADR 0073](adr/0073-book-chat.md) records the book-wide scope and contracts v1.5. The `bookChat` flag defaults to enabled.
+
+- All 44 lint, typecheck and test tasks passed. Contract regeneration produced a clean diff. The production reader built and passed all 29 Playwright tests in replay mode.
+- On desktop and mobile, the example answer and an unrecorded rephrasing each opened the matching sentence in section 3.1. The browser regression also rejected an invented quote on a follow-up. No live models or private books were used.
+- Additional browser checks passed for indexing, animation, tracing and diagram measurement. The separate renderer visual suite lacks Linux references, as noted in CI. Its initial run had 29 missing images and one navigation error during screenshot setup. No baselines were changed.
+- Search uses the existing lexical index and can miss paraphrases. Matching the quotation confirms its location. The reader can check how well it supports the answer.
+
+## Explain this — 2026-12-30
+
+The [Task 2 plan](explain-this-plan.md) follows Catch me up. The starting checkpoint was `38368e2` on `brand/flow-ai-logo`. W0/W2 added the role and contract on `ws/explain-role`. W3 added the selector, verification and six handwritten responses on `ws/explain-context`. W9 integrated the reader on `ws/explain-reader`, `ws/explain-card` and `ws/explain-browser`. [ADR 0075](adr/0075-explain-this.md) records contracts v1.7 and the default-off `explainThis` flag.
+
+- Contract regeneration left a clean diff. All 44 lint, typecheck and test tasks passed uncached with concurrency set to two. Two existing tests had timed out when builds ran concurrently. The original timeouts were retained. The vendored `@flow/epubjs` lint script exits successfully despite reporting the same 16 errors at baseline and after integration.
+- The production build and all 41 reader tests passed in Chromium replay mode. The three [Explain this tests](../apps/reader/e2e/explain-this.e2e.ts) cover all five modes, request counts, source and return, retry after an invented quotation and mobile display math. A screenshot review identified overlap on a backward selection across two lines. The desktop test now checks that the card clears the entire range.
+- The book index, animation and trace browser suites passed. Of the core renderer checks, 46 passed and 30 lacked Linux reference images, as tracked in [ADR 0030](adr/0030-w0-wave3-contracts.md). The repository-wide browser command remains red. No baselines were added.
+- Replay uses the synthetic EPUB. No live model or private book was used. The mobile test uses Chromium touch emulation and sets the selection programmatically. Physical selection handles and live model quality remain unverified.
+
+## Teach it back — 2026-12-30
+
+The [Task 4 plan](teach-it-back-plan.md) follows Explain this, from `b68057f` on `brand/flow-ai-logo`. W0/W2 added the roles, contracts v1.8 and the privacy rule on `ws/teach-core`, where W3 also added the scope, guide and feedback checks. W9 built the panel on `ws/teach-ui`, the reader integration on `ws/teach-reader` and the browser tests on `ws/teach-browser`. [ADR 0076](adr/0076-teach-it-back.md) and [ADR 0077](adr/0077-preserve-reader-on-reconnect.md) record the decisions. The `teachItBack` flag defaults to off.
+
+Final verification of the merged branch found four intermittent faults, fixed afterwards:
+
+- **Opening a book could replace the reader with “Something went wrong.”** The selection menu read epub.js views before the stage was attached. Explain this and Teach it back made it render at that moment, even with both flags off. New in this branch.
+- **The first Explain, recap or practice in a new book could wait forever.** The indexer used `requestIdleCallback` without a timeout, so a page that never went idle never indexed (8 of 32 attempts, then 0 of 74). It now gets a 12 ms slice at least every 100 ms.
+- **A resize during a chapter jump returned to the previous page.** Forced overlap lost 28 of 30 jumps, then 0 of 30. Production at `4262470` has the same fault (29 of 30).
+- **A resize while a book was opening left it blank.** Forced overlap left 20 of 25 blank, then 0 of 50. Production has the same fault (21 of 25).
+
+- Gate: all 44 lint, typecheck and test tasks passed with concurrency set to two. Contract regeneration left a clean diff. All 46 reader browser tests passed in replay mode on the production build, as did the book index browser test. The tests that had failed also passed on repeat.
+- No live model was used. The quality of live questions and feedback, on-device dictation in a real browser and physical touch selection remain unverified. Review sample feedback against the cited passages before enabling the flag by default.

@@ -1,0 +1,22 @@
+{
+  "key": "46f731983a08deb5907a80f66ec45726bca54214f2debbf7d6d5800a0fc934cc",
+  "source": "handwritten",
+  "role": "explain-selection",
+  "promptVersion": "1.0.0",
+  "model": "gpt-6.2-sol",
+  "effort": "medium",
+  "schemaName": "ExplainSelectionAnswer",
+  "data": {
+    "mode": "simplify",
+    "explanation": "Each step rules out half of the remaining places the target could be.",
+    "illustration": null,
+    "limitations": null,
+    "citations": [
+      {
+        "blockId": "s1",
+        "quote": "The search in Listing 1.1 halves the range on every step."
+      }
+    ]
+  },
+  "note": "synthetic.epub, section 1.2, selection “halves the range on every step”"
+}

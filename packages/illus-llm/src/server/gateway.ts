@@ -11,7 +11,7 @@ import type {
 } from '@illus/core'
 
 import { replayResponse } from '../client.ts'
-import { fixtureFromResponse } from '../fixtures.ts'
+import { canRecord, fixtureFromResponse } from '../fixtures.ts'
 import type { FixtureStore, LlmMode } from '../fixtures.ts'
 import { outputSchema, stripAddedNulls } from '../json-schema.ts'
 import { resolveRoute } from '../models.ts'
@@ -386,7 +386,7 @@ export function createGateway(d: GatewayDeps): Gateway {
         effort: used!.effort,
         latencyMs: now() - started,
       }
-      if (d.mode === 'record' && d.fixtures?.put) {
+      if (d.mode === 'record' && d.fixtures?.put && canRecord(req.role)) {
         try {
           await d.fixtures.put(
             await fixtureFromResponse(req, route.chain[0]!.model, body, now()),

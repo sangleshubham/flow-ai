@@ -142,6 +142,7 @@ class Rendition {
      * @memberof Rendition
      */
     this.location = undefined
+    this.navigation = undefined
 
     // Hold queue until book is opened
     this.q.enqueue(this.book.opened)
@@ -315,16 +316,19 @@ class Rendition {
     if (this.displaying) {
       this.displaying.resolve()
     }
-    return this.q.enqueue(this._display, target)
+    // Until its location is reported, a resize must resume this navigation.
+    this.navigation = { target, displayed: false }
+    return this.q.enqueue(this._display, target, this.navigation)
   }
 
   /**
    * Tells the manager what to display immediately
    * @private
    * @param  {string} target Url or EpubCFI
+   * @param  {object} [navigation] the pending navigation this call completes
    * @return {Promise}
    */
-  _display(target) {
+  _display(target, navigation) {
     if (!this.book) {
       return
     }
@@ -344,6 +348,7 @@ class Rendition {
     section = this.book.spine.get(target)
 
     if (!section) {
+      if (this.navigation === navigation) this.navigation = undefined
       displaying.reject(new Error('No Section Found'))
       return displayed
     }
@@ -352,6 +357,7 @@ class Rendition {
       () => {
         displaying.resolve(section)
         this.displaying = undefined
+        if (navigation) navigation.displayed = true
 
         /**
          * Emit that a section has been displayed
@@ -363,6 +369,7 @@ class Rendition {
         this.reportLocation()
       },
       (err) => {
+        if (this.navigation === navigation) this.navigation = undefined
         /**
          * Emit that has been an error displaying
          * @event displayError
@@ -489,7 +496,11 @@ class Rendition {
       epubcfi,
     )
 
-    if (this.location && this.location.start) {
+    // The resize cleared every view. While a navigation is in progress, `location` is
+    // still the previous page, or missing if the book is only just opening.
+    if (this.navigation) {
+      this.display(epubcfi || this.navigation.target)
+    } else if (this.location && this.location.start) {
       this.display(epubcfi || this.location.start.cfi)
     }
   }
@@ -700,6 +711,17 @@ class Rendition {
   }
 
   /**
+   * Record a reported location, ending the navigation that led to it
+   * @private
+   */
+  settle(located) {
+    this.location = located
+    if (this.navigation && this.navigation.displayed) {
+      this.navigation = undefined
+    }
+  }
+
+  /**
    * Report the current location
    * @fires relocated
    * @fires locationChanged
@@ -723,7 +745,7 @@ class Rendition {
                     return
                   }
 
-                  this.location = located
+                  this.settle(located)
 
                   this.emit(EVENTS.RENDITION.LOCATION_CHANGED, {
                     index: this.location.start.index,
@@ -743,7 +765,7 @@ class Rendition {
                 return
               }
 
-              this.location = located
+              this.settle(located)
 
               /**
                * @event locationChanged

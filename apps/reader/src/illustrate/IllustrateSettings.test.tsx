@@ -246,3 +246,17 @@ describe('shared whole-book progress in Settings', () => {
     expect(retryActivate).toHaveBeenCalledOnce()
   })
 })
+
+it('keeps Teach it back opt-in independently of the other reading tools', () => {
+  Object.assign(pane, createPaneState())
+  render(<IllustrateSettings />)
+  const toggle = screen.getByRole('checkbox', {
+    name: /Teach it back/,
+  }) as HTMLInputElement
+  expect(toggle.checked).toBe(false)
+  fireEvent.click(toggle)
+  expect(savePreferences).toHaveBeenLastCalledWith({
+    ...pane.preferences,
+    flags: { ...pane.preferences.flags, teachItBack: true },
+  })
+})

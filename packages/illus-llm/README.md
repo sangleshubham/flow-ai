@@ -21,6 +21,12 @@ The typed model client (`llm.call(role, ctx, opts)`), and in `@illus/llm/server`
 | `outputSchema(name, { templateId?, templates? })`, `stripAddedNulls`                | Zod → strict-mode JSON Schema adapter, and the inverse null stripping.                                                                                                                                                                                                                                                                                                                           |
 | `LlmProvider`, `ProviderError`, `ProviderRequest` …                                 | Provider adapter types (`chatgpt-plan`, `openai-api-key`).                                                                                                                                                                                                                                                                                                                                       |
 
+The `book-chat` role accepts a JSON body with `question`, `history` and `passages` (see [the prompt](../../docs/prompts/book-chat.md)). It returns a `BookChatAnswer` on the standard tier with medium effort. Callers must verify the quotes against the supplied passages before displaying an answer.
+
+The [`catch-me-up` role](../../docs/prompts/catch-me-up.md) takes an empty prefix and a JSON body containing only clipped, aliased excerpts. For example, `call('catch-me-up', { prefix: '', body: JSON.stringify({ excerpts }) }, { signal })` uses standard tier and medium effort by default. Verify citations in `CatchMeUpAnswer` against the exact excerpts sent. The replay example covers the first three sentences of section 3.1 in `synthetic.epub`, ending at “still alive.”
+
+Use `call('explain-selection', { prefix: '', body: JSON.stringify({ mode, selection, excerpts }) }, { signal })` for one [selection explanation](../../docs/prompts/explain-selection.md) at standard tier and medium effort. Verify the mode and all quotations against the request, including one quote overlapping the selection. Display generated illustrations separately from the cited explanation.
+
 ## Public API: `@illus/llm/server` (Node only, imported by `apps/reader/src/server`)
 
 | Export                                                                         | What it does                                                                                                                                                                                                                                   |
@@ -98,3 +104,5 @@ const llm = createLlmClient({
 ## Multi-user access
 
 `ILLUS_ACCESS=open` is the default. Each visitor signs in with their own ChatGPT plan; `ILLUS_ALLOWED_EMAILS` optionally restricts verified emails. `owner` mode preserves the known/claimed owner. Local request caps and the `/api/llm` Edge rate limit have been removed; only an upstream plan-limit pauses that account. See [ADR 0055](../../docs/adr/0055-multi-user-chatgpt-signin.md) and the [setup guide](../../docs/setup-chatgpt-signin.md).
+
+The [Teach It Back roles](../../docs/adr/0076-teach-it-back.md) use the standard tier with medium effort. Use `call('teach-prompt', questionInput, { signal })` once and `call('teach-feedback', submittedInput, { signal })` for each explicit submission. Build both inputs with `@illus/context`. Both roles retain usage metadata only, even in record mode or with debug prompts enabled. Author replay fixtures manually using synthetic content.

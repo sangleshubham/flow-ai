@@ -33,6 +33,11 @@ const FACTORY_SCHEMAS: [keyof typeof make, string][] = [
   ['sectionNode', 'SectionNode'],
   ['crossRef', 'CrossRef'],
   ['bookSummary', 'BookSummary'],
+  ['bookChatAnswer', 'BookChatAnswer'],
+  ['catchMeUpAnswer', 'CatchMeUpAnswer'],
+  ['explainSelectionAnswer', 'ExplainSelectionAnswer'],
+  ['teachPromptAnswer', 'TeachPromptAnswer'],
+  ['teachFeedbackAnswer', 'TeachFeedbackAnswer'],
   ['bookMeta', 'BookMeta'],
   ['sectionIndexOutput', 'SectionIndexOutput'],
   ['sectionIndex', 'SectionIndex'],
@@ -103,7 +108,7 @@ describe('factories and schema round-trip', () => {
       'TemplateEvidence', 'ChartFn', 'ChartSeries', 'MathTerm', 'TimelineLane', 'TimelineEvent', 'IR',
       'Target', 'HighlightTone', 'Action', 'ValueRef', 'HeapObj', 'PatchOp', 'ValidationLayer',
       'ValidationIssue', 'LlmOutcome', 'SchemaName', 'RoleName', 'LlmImage', 'LlmUsage', 'LlmErrorCode',
-      'FlagName', 'FlagOverrides',
+      'FlagName', 'FlagOverrides', 'ExplainMode',
     ])
     const missing = Object.entries(exported)
       .filter(([name, v]) => v instanceof z.ZodType && !covered.has(name) && !parts.has(name))
@@ -145,6 +150,95 @@ describe('role and schema registries', () => {
 
 describe('schema limits from the spec', () => {
   const longQuote = Array.from({ length: 31 }, (_, i) => `w${i}`).join(' ')
+
+  it('requires a short question with unique cited ideas, or an explicit abstention', () => {
+    expect(roleAllowsSchema('teach-prompt', 'TeachPromptAnswer')).toBe(true)
+    expect(roleAllowsSchema('teach-prompt', 'TeachFeedbackAnswer')).toBe(false)
+    const prompt = make.teachPromptAnswer()
+    const idea = prompt.ideas[0]!
+    const accepts = (fields: object) => core.TeachPromptAnswer.safeParse({ ...prompt, ...fields }).success
+    expect(accepts({ ideas: [] })).toBe(false)
+    expect(accepts({ question: '', topic: '', ideas: [] })).toBe(true)
+    expect(accepts({ ideas: [idea, idea] })).toBe(false)
+    expect(accepts({ ideas: ['a', 'b', 'c', 'd'].map((id) => ({ ...idea, id })) })).toBe(false)
+    expect(accepts({ ideas: [{ ...idea, citation: { blockId: 't1', quote: longQuote } }] })).toBe(false)
+  })
+
+  it('requires distinct feedback IDs and a reader quote except for omissions', () => {
+    expect(roleAllowsSchema('teach-feedback', 'TeachFeedbackAnswer')).toBe(true)
+    const item = make.teachFeedbackAnswer().items[0]!
+    const accepts = (...items: object[]) => core.TeachFeedbackAnswer.safeParse({ items }).success
+    expect(accepts()).toBe(false)
+    expect(accepts(item, item)).toBe(false)
+    expect(accepts({ ...item, category: 'missing' })).toBe(false)
+    expect(accepts({ ...item, category: 'missing', answerSpan: null })).toBe(true)
+    expect(accepts({ ...item, category: 'contradicted', answerSpan: null })).toBe(false)
+    expect(accepts({ ...item, category: 'supported', citation: null })).toBe(false)
+    expect(accepts({ ...item, category: 'unclear', answerSpan: '   ' })).toBe(false)
+  })
+
+  it('requires a cited explanation with generated details separated from the book', () => {
+    expect(roleAllowsSchema('explain-selection', 'ExplainSelectionAnswer')).toBe(true)
+    expect(roleAllowsSchema('explain-selection', 'BookChatAnswer')).toBe(false)
+    const base = make.explainSelectionAnswer()
+    const accepts = (fields: object) => core.ExplainSelectionAnswer.safeParse({ ...base, ...fields }).success
+    for (const mode of ['simplify', 'prerequisites', 'equation']) {
+      expect(accepts({ mode })).toBe(true)
+      expect(accepts({ mode, illustration: 'Invented' })).toBe(false)
+    }
+    const illustration = 'Starting with 16 places, then 8, then 4.'
+    expect(accepts({ mode: 'example', illustration })).toBe(true)
+    expect(accepts({ mode: 'analogy', illustration, limitations: 'Only the counts correspond.' })).toBe(true)
+    for (const invalid of [
+      { mode: 'other' }, { mode: 'example' }, { mode: 'analogy', illustration },
+      { mode: 'analogy', illustration, limitations: ' ' }, { mode: 'example', illustration: ' ' },
+      { explanation: ' ' }, { explanation: 'x'.repeat(1201) }, { limitations: 'x'.repeat(501) },
+      { citations: [] }, { citations: [{ blockId: 's1', quote: longQuote }] },
+    ]) expect(accepts(invalid)).toBe(false)
+  })
+
+  it('requires a cited key idea alongside one to three cited recap points or abstains', () => {
+    expect(roleAllowsSchema('catch-me-up', 'CatchMeUpAnswer')).toBe(true)
+    expect(roleAllowsSchema('catch-me-up', 'BookChatAnswer')).toBe(false)
+    const part = { text: 'A leader sends heartbeats.', citations: [{ blockId: 'r1', quote: 'sends heartbeats' }] }
+    const accepts = (points: unknown[], keyIdea: unknown) =>
+      core.CatchMeUpAnswer.safeParse({ points, keyIdea }).success
+    expect(accepts([], null)).toBe(true)
+    expect(accepts([part, part, part], part)).toBe(true)
+    expect(accepts([part], null)).toBe(false)
+    expect(accepts([], part)).toBe(false)
+    expect(accepts(Array(4).fill(part), part)).toBe(false)
+    for (const invalid of [
+      { ...part, text: ' ' },
+      { ...part, text: 'x'.repeat(501) },
+      { ...part, citations: [] },
+      { ...part, citations: [{ blockId: 'r1', quote: longQuote }] },
+      { ...part, citations: [{ blockId: ' ', quote: 'sends heartbeats' }] },
+    ]) {
+      expect(accepts([invalid], part)).toBe(false)
+      expect(accepts([part], invalid)).toBe(false)
+    }
+  })
+
+  it('requires bounded, cited book answers or explicit abstention', () => {
+    expect(roleAllowsSchema('book-chat', 'BookChatAnswer')).toBe(true)
+    expect(roleAllowsSchema('book-chat', 'BookSummary')).toBe(false)
+    expect(core.BookChatAnswer.parse({ parts: [] })).toEqual({ parts: [] })
+    const citation = make.evidence()
+    const part = { text: 'The leader handles requests.', citations: [citation] }
+    for (const invalid of [
+      { ...part, text: '  ' },
+      { ...part, text: 'x'.repeat(1201) },
+      { ...part, citations: [] },
+      { ...part, citations: Array(5).fill(citation) },
+      { ...part, citations: [{ ...citation, blockId: ' ' }] },
+      { ...part, citations: [{ ...citation, quote: ' ' }] },
+      { ...part, citations: [{ ...citation, quote: longQuote }] },
+    ]) {
+      expect(core.BookChatAnswer.safeParse({ parts: [part, invalid] }).success).toBe(false)
+    }
+    expect(core.BookChatAnswer.safeParse({ parts: Array(9).fill(part) }).success).toBe(false)
+  })
 
   it('limits evidence quotes to 30 words', () => {
     expect(Evidence.safeParse({ blockId: 'b', quote: longQuote }).success).toBe(false)
@@ -223,8 +317,8 @@ describe('schema limits from the spec', () => {
 })
 
 describe('contracts amendments (ADR 0008, ADR 0030)', () => {
-  it('reports version 1.4.0', () => {
-    expect(core.CONTRACTS_VERSION).toBe('1.4.0')
+  it('reports version 1.8.0', () => {
+    expect(core.CONTRACTS_VERSION).toBe('1.8.0')
   })
 
   it('grounds quotes in code blocks whatever their whitespace (code text keeps its layout)', () => {

@@ -1,0 +1,34 @@
+{
+  "key": "99fdab444ed5a487db306d2a1055061cc97fc773753975387caf695dbcbb14ef",
+  "source": "handwritten",
+  "role": "teach-feedback",
+  "promptVersion": "1.0.0",
+  "model": "gpt-6.2-sol",
+  "effort": "medium",
+  "schemaName": "TeachFeedbackAnswer",
+  "note": "Section 3.1, first paragraph / supported and contradicted",
+  "data": {
+    "items": [
+      {
+        "ideaId": "signal",
+        "category": "supported",
+        "answerSpan": "The leader sends heartbeats so followers know it's alive.",
+        "feedback": "You explained how followers know the leader is still active.",
+        "citation": {
+          "blockId": "t1",
+          "quote": "The leader sends heartbeats so that followers know it is still alive."
+        }
+      },
+      {
+        "ideaId": "election",
+        "category": "contradicted",
+        "answerSpan": "A follower becomes leader as soon as it misses one.",
+        "feedback": "The follower starts an election. Missing heartbeats alone does not make it leader.",
+        "citation": {
+          "blockId": "t1",
+          "quote": "When a follower misses heartbeats it starts an election for a new term."
+        }
+      }
+    ]
+  }
+}

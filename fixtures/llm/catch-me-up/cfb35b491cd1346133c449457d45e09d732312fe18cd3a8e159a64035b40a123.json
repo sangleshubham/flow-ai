@@ -1,0 +1,41 @@
+{
+  "key": "cfb35b491cd1346133c449457d45e09d732312fe18cd3a8e159a64035b40a123",
+  "source": "handwritten",
+  "role": "catch-me-up",
+  "promptVersion": "1.0.0",
+  "model": "gpt-6.2-sol",
+  "effort": "medium",
+  "schemaName": "CatchMeUpAnswer",
+  "data": {
+    "points": [
+      {
+        "text": "The servers use a replicated log to agree on which command comes first, which comes second and so on.",
+        "citations": [
+          {
+            "blockId": "r1",
+            "quote": "A replicated log keeps every server in agreement about the order of commands."
+          }
+        ]
+      },
+      {
+        "text": "The leader has a way to tell the followers that it is still alive. It sends them heartbeats.",
+        "citations": [
+          {
+            "blockId": "r1",
+            "quote": "The leader sends heartbeats so that followers know it is still alive."
+          }
+        ]
+      }
+    ],
+    "keyIdea": {
+      "text": "The order in the log also guides how each server updates its state machine. It applies the committed commands in that same order.",
+      "citations": [
+        {
+          "blockId": "r1",
+          "quote": "Each server applies committed commands to its state machine in log order."
+        }
+      ]
+    }
+  },
+  "note": "synthetic.epub, section 3.1, first paragraph selected from its start through “still alive.”"
+}

@@ -1,0 +1,22 @@
+{
+  "key": "e5155105c220cac2d34e0185b8894ecfd4aed404b03f26682af7f6082166bbc0",
+  "source": "handwritten",
+  "role": "explain-selection",
+  "promptVersion": "1.0.0",
+  "model": "gpt-6.2-sol",
+  "effort": "medium",
+  "schemaName": "ExplainSelectionAnswer",
+  "data": {
+    "mode": "analogy",
+    "explanation": "Each step cuts the search range in half.",
+    "illustration": "Imagine looking for a name in an alphabetized directory. Open to the middle name. If yours comes earlier, keep the first half. If it comes later, keep the second half. Each group of names represents the places still worth searching.",
+    "limitations": "A physical directory can have more names on one page than another, so opening to the middle page may split the names unevenly.",
+    "citations": [
+      {
+        "blockId": "s1",
+        "quote": "The search in Listing 1.1 halves the range on every step."
+      }
+    ]
+  },
+  "note": "synthetic.epub, section 1.2, selection “halves the range on every step”"
+}

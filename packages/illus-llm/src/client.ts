@@ -21,7 +21,7 @@ import type {
   SchemaOutput,
 } from '@illus/core'
 
-import { fixtureFromResponse, fixtureKey } from './fixtures.ts'
+import { canRecord, fixtureFromResponse, fixtureKey } from './fixtures.ts'
 import type { FixtureStore, LlmMode } from './fixtures.ts'
 import { resolveRoute } from './models.ts'
 import type { ModelsConfig } from './models.ts'
@@ -138,7 +138,7 @@ export function recordTransport(opts: {
     throw new Error('record mode needs a writable fixture store')
   return async (req, signal) => {
     const res = await opts.live(req, signal)
-    if (!res.ok) return res
+    if (!res.ok || !canRecord(req.role)) return res
     const model = resolveRoute(opts.models, req.role, req.escalate).chain[0]!
       .model
     await opts.fixtures.put!(
@@ -227,7 +227,7 @@ export function createLlmClient(o: LlmClientOptions): LlmCall {
           outcome,
           ...(opts.bookId && { bookId: opts.bookId }),
           ...(opts.sectionId && { sectionId: opts.sectionId }),
-          ...(o.debugPrompts?.() && {
+          ...(canRecord(role) && o.debugPrompts?.() && {
             prompt: { prefix: ctx.prefix, body: ctx.body },
           }),
           createdAt: now(),

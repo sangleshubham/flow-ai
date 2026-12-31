@@ -1,0 +1,30 @@
+{
+  "key": "e1110416294cc30af0f801a8319d70e578805bafd8ea61c64cfb402cdccc657f",
+  "source": "handwritten",
+  "role": "explain-selection",
+  "promptVersion": "1.0.0",
+  "model": "gpt-6.2-sol",
+  "effort": "medium",
+  "schemaName": "ExplainSelectionAnswer",
+  "data": {
+    "mode": "simplify",
+    "explanation": "The formula gives an upper limit on the number of search steps for a list of n items. Take the base-two logarithm of n, round down and add one.",
+    "illustration": null,
+    "limitations": null,
+    "citations": [
+      {
+        "blockId": "s1",
+        "quote": "steps=⌊log2n⌋+1"
+      },
+      {
+        "blockId": "s2",
+        "quote": "Here n is the number of items."
+      },
+      {
+        "blockId": "s3",
+        "quote": "The number of steps of the search in Listing 1.1 is bounded by the formula below."
+      }
+    ]
+  },
+  "note": "synthetic.epub, section 2.1, selection “steps=⌊log2n⌋+1”"
+}

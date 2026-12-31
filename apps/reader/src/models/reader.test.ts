@@ -95,3 +95,29 @@ describe('contents links', () => {
     expect(rendition.display).toHaveBeenCalledWith('one.xhtml')
   })
 })
+
+it('captures page intent before navigation and resets it before a jump', () => {
+  const { tab, events } = setup()
+  tab.rendition!.next = vi.fn(async () => {
+    events.push(['next'])
+  })
+  tab.onReadingIntent = (intent) => events.push(['intent', intent])
+  tab.next()
+  tab.display('later.xhtml', false)
+  expect(events).toEqual([
+    ['intent', 'next'],
+    ['next'],
+    ['intent', 'reset'],
+    ['display', 'later.xhtml'],
+  ])
+})
+
+it('has no view until epub.js attaches its stage', () => {
+  const { tab } = setup()
+  expect(tab.view).toBeUndefined()
+  Object.assign(tab.rendition!, { manager: {} })
+  expect(tab.view).toBeUndefined()
+  const view = {}
+  Object.assign(tab.rendition!, { manager: { views: { _views: [view] } } })
+  expect(tab.view).toBe(view)
+})

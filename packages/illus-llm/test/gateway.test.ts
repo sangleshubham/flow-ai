@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+
 import { describe, expect, it } from 'vitest'
 
 import type { LlmRequest } from '@illus/core'
@@ -5,6 +7,7 @@ import { make } from '@illus/core/testing'
 
 import {
   DEFAULT_MODELS,
+  createPromptRegistry,
   ProviderError,
   loadModelsConfig,
   memoryFixtures,
@@ -96,6 +99,70 @@ const req = (o: Partial<LlmRequest> = {}): LlmRequest =>
 const session = { sub: 'A' }
 
 describe('gateway steps 1–8', () => {
+  it('authenticates both practice roles and records usage without retaining the submitted text', async () => {
+    const files = ['teach-prompt.md', 'teach-feedback.md'].map((name) => [
+      name, readFileSync(new URL(`../../../docs/prompts/${name}`, import.meta.url), 'utf8'),
+    ])
+    const prompts = createPromptRegistry(Object.fromEntries(files))
+    const fixtures = await memoryFixtures()
+    const s = scripted(() => ok(make.teachPromptAnswer()), () => ok(make.teachFeedbackAnswer()))
+    const { gw, rows } = await setup({ ...s, mode: 'record', fixtures, prompts })
+    for (const role of ['teach-prompt', 'teach-feedback'] as const) {
+      const schemaName = role === 'teach-prompt' ? 'TeachPromptAnswer' : 'TeachFeedbackAnswer'
+      expect(prompts.get(role)).toMatchObject({ version: '1.0.0', schemas: [schemaName] })
+      const request = req({ role, schemaName, prefix: '', body: role === 'teach-prompt' ? '{}' : 'private answer' })
+      expect((await gw.handle(request, { sub: null })).status).toBe(401)
+      expect((await gw.handle(request, session)).body).toMatchObject({ ok: true, usage: USAGE })
+      expect(s.calls.at(-1)).toMatchObject({ effort: 'medium', strict: true })
+      expect((await rows()).at(-1)).toMatchObject({ role, effort: 'medium' })
+    }
+    expect(s.calls).toHaveLength(2)
+    expect(JSON.stringify(await rows())).not.toContain('private answer')
+    expect(fixtures.all()).toEqual([])
+  })
+
+  it('authenticates selection explanations, records medium effort and rejects unsupported output', async () => {
+    const role = 'explain-selection'
+    const file = readFileSync(new URL('../../../docs/prompts/explain-selection.md', import.meta.url), 'utf8')
+    const prompts = createPromptRegistry({ 'explain-selection.md': file })
+    expect(prompts.get(role)).toMatchObject({ version: '1.0.0', schemas: ['ExplainSelectionAnswer'] })
+    const answer = make.explainSelectionAnswer()
+    const s = scripted(() => ok(answer), () => ok({ ...answer, citations: [] }))
+    const { gw, rows } = await setup({ ...s, prompts })
+    const request = req({
+      role,
+      schemaName: 'ExplainSelectionAnswer',
+      prefix: '',
+      body: JSON.stringify({ mode: 'simplify', selection: 'leader', excerpts: [{ blockId: 's1', text: answer.citations[0]!.quote }] }),
+    })
+    expect((await gw.handle(request, { sub: null })).status).toBe(401)
+    expect(s.calls).toHaveLength(0)
+    expect((await gw.handle(request, session)).body).toMatchObject({ ok: true, data: answer, usage: USAGE })
+    expect(s.calls[0]).toMatchObject({ effort: 'medium', strict: true })
+    expect((await rows()).at(-1)).toMatchObject({ role, effort: 'medium' })
+    expect((await gw.handle(request, session)).body).toMatchObject({ ok: false, code: 'schema' })
+  })
+
+  it('authenticates recaps and applies the medium effort and usage controls', async () => {
+    const s = scripted(() => ok({ points: [], keyIdea: null }))
+    const { gw, rows } = await setup(s)
+    const request = req({
+      role: 'catch-me-up',
+      schemaName: 'CatchMeUpAnswer',
+      prefix: '',
+      body: JSON.stringify({ excerpts: [{ blockId: 'r1', text: 'A' }] }),
+    })
+    expect((await gw.handle(request, { sub: null })).status).toBe(401)
+    expect(s.calls).toHaveLength(0)
+    expect((await gw.handle(request, session)).body).toMatchObject({
+      ok: true,
+      data: { points: [], keyIdea: null },
+      usage: USAGE,
+    })
+    expect(s.calls[0]).toMatchObject({ effort: 'medium', strict: true })
+    expect((await rows()).at(-1)).toMatchObject({ role: 'catch-me-up', effort: 'medium' })
+  })
+
   it('1: rejects requests without a session (auth)', async () => {
     const { gw } = await setup(scripted())
     expect(await gw.handle(req(), { sub: null })).toMatchObject({
