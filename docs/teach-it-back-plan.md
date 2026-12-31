@@ -1,6 +1,6 @@
 # Task 4 — Teach It Back
 
-**Planned · No implementation started · Third in the build sequence, feature 4 in the original list**
+**Implemented locally · Off by default · [ADR 0076](adr/0076-teach-it-back.md)**
 
 Give readers a voluntary way to explain a section in their own words, check their reasoning against the book and try again. Schedule this as a separate task after [Explain This](explain-this-plan.md). It must work with both other features disabled.
 
@@ -39,9 +39,9 @@ If the reader simply omits the election, show **One idea to add**. If they menti
 
 ## Acceptance checks
 
-- [ ] Prepare handwritten replay cases for a correct paraphrase, partial answer, contradiction, unverified detail, ambiguous answer, prompt injection and empty submission. Empty text triggers no request. A correct paraphrase receives no false correction.
-- [ ] In the synthetic EPUB, open practice on a page with two headings. Confirm the requested section, inspect the prompt payload, submit, follow a citation, return, revise and finish. A revision uses the original question and a fresh check. Other books and later sections never enter the request.
-- [ ] Test invalid citations, invented reader quotes, offline use, usage pause, disabled flags, guest mode, microphone denial and unsupported browsers. Confirm no audio retention, automatic submission, duplicate requests or lost draft after retries.
+- [x] Prepare handwritten replay cases for a correct paraphrase, partial answer, contradiction, unverified detail, ambiguous answer, prompt injection and empty submission. Empty text triggers no request. A correct paraphrase receives no false correction.
+- [x] In the synthetic EPUB, open practice on a page with two headings. Confirm the requested section, inspect the prompt payload, submit, follow a citation, return, revise and finish. A revision uses the original question and a fresh check. Other books and later sections never enter the request.
+- [x] Test invalid citations, invented reader quotes, offline use, usage pause, disabled flags, guest mode, microphone denial and unsupported browsers. Confirm no audio retention, automatic submission, duplicate requests or lost draft after retries.
 - [ ] Check keyboard navigation, a narrow phone, dark mode and focus restoration. Normal page turns, Ask book and whole-book illustration progress remain unaffected.
 - [ ] Run `pnpm contracts`, `pnpm turbo run lint typecheck test` and `pnpm e2e` in replay mode. Document spec changes in an ADR. Before enabling the flag, have a reader review sample feedback against the cited paragraphs. Treat any unsupported accusation of error as a release blocker. Replay tests alone cannot measure live model judgment.
 

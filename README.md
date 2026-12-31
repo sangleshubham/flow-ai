@@ -95,6 +95,26 @@ In live mode, each new perspective sends the selection and a limited set of supp
 
 ![The Explain this card shows a generated binary search example beside the selected words in section 1.2](docs/images/explain-this.png)
 
+### Teach it back
+
+Sign in and enable **Teach it back** in **Settings → Illustrations → Features**. Choose **Teach it back** from the reading tools or select a passage and choose it from the selection menu. Confirm the section or passage you want to practice. Starting the exercise asks one question about that text.
+
+Explain it from memory. You can type or use **Dictate** when your browser supports on-device recognition for your language. Edit the transcript before submitting. Flow keeps your draft in memory and sends the text for feedback only when you choose **Check my explanation**. Flow does not save audio or add the attempt to Ask book.
+
+Use **Open source** to compare feedback with the book, then **Back to my answer** to return. The reader checks quotations against the text, but a model can still misinterpret an answer. **Try again** lets you revise the same answer to the original question. **Done** clears the attempt.
+
+To try the [example EPUB](fixtures/books/synthetic.epub) in replay mode, open section 3.1 and choose **Practice this whole section**. Replay uses recorded examples. Try these two answers in order, copying just the text inside each block.
+
+```text
+The leader sends heartbeats so followers know it's alive. A follower becomes leader as soon as it misses one.
+```
+
+Check the passage about elections. Choose **Try again** and replace your answer with this revision.
+
+```text
+Heartbeats tell followers the leader is alive. If they stop, the follower starts an election.
+```
+
 ### The Illustrate pane
 
 A right-hand pane (toggle with **Alt+I**) that follows your reading position. When you stay on a section for a moment (2 seconds by default), it picks the right kind of visual for that section, or tells you why the section doesn't need one.
@@ -152,6 +172,7 @@ Some features are still in beta and are off by default. Turn them on in **Settin
 | ----------------- | ------- | ------------------------------------------ |
 | `catchMeUp`       | off     | Cited recap up to a stopping point         |
 | `explainThis`     | off     | Cited explanations of selected text        |
+| `teachItBack`     | off     | Practice explaining a passage or section   |
 | `templates`       | on      | Data-structure templates                   |
 | `animations`      | on      | Step animations                            |
 | `wholeBook`       | on      | Illustrate whole book                      |
