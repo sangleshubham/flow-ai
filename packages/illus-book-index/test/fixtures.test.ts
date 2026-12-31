@@ -86,6 +86,34 @@ describe('synthetic.epub edge cases', () => {
 })
 
 describe('INDEX_VERSION (§6 step 1)', () => {
+  test('a cancelled overlapping index cannot leave a partial book marked complete', async () => {
+    const { book, bookId } = await open('synthetic.epub')
+    const repos = createMemoryRepos()
+    // An idle scan for practice starts first. Illustrate finishes while practice is walking the book.
+    const practice = indexBookStructure(book, repos, { bookId, scheduler: syncScheduler })
+    await practice.next()
+    await run(book, repos, bookId)
+    const complete = await repos.sections.listByBook(bookId)
+    for await (const progress of practice) {
+      if (progress.phase === 'persist') break
+    }
+    await run(book, repos, bookId)
+    expect(await repos.sections.listByBook(bookId)).toEqual(complete)
+  })
+
+  test('concurrent writers replace the book only once and release the lock after cancellation', async () => {
+    const { book, bookId } = await open('synthetic.epub')
+    const repos = createMemoryRepos()
+    const partial = indexBookStructure(book, repos, { bookId, scheduler: syncScheduler })
+    for await (const progress of partial) {
+      if (progress.phase === 'persist') break
+    }
+    const remove = vi.spyOn(repos.sections, 'deleteByBook')
+    const results = await Promise.all([run(book, repos, bookId), run(book, repos, bookId)])
+    expect(remove).toHaveBeenCalledTimes(1)
+    expect(results.flat().filter((p) => p.phase === 'done' && p.skipped)).toHaveLength(1)
+  })
+
   test('re-opening an indexed book with the same INDEX_VERSION does no work', async () => {
     const { book, bookId } = await open('synthetic.epub')
     const repos = createMemoryRepos()
