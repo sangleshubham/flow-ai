@@ -111,3 +111,13 @@ it('captures page intent before navigation and resets it before a jump', () => {
     ['display', 'later.xhtml'],
   ])
 })
+
+it('has no view until epub.js attaches its stage', () => {
+  const { tab } = setup()
+  expect(tab.view).toBeUndefined()
+  Object.assign(tab.rendition!, { manager: {} })
+  expect(tab.view).toBeUndefined()
+  const view = {}
+  Object.assign(tab.rendition!, { manager: { views: { _views: [view] } } })
+  expect(tab.view).toBe(view)
+})

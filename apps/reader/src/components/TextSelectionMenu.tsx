@@ -50,9 +50,9 @@ export const TextSelectionMenu: React.FC<TextSelectionMenuProps> = ({
   const { rendition, annotationRange } = useSnapshot(tab)
   const [settings] = useSettings()
 
-  // `manager` is not reactive, so we need to use getter
+  // `manager` is not reactive, so we need to use getter. Its `views` only exist once the stage is attached.
   const view = useCallback(() => {
-    return rendition?.manager?.views._views[0]
+    return rendition?.manager?.views?._views[0]
   }, [rendition])
 
   const win = view()?.window

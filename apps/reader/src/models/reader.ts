@@ -298,7 +298,7 @@ export class BookTab extends BaseTab {
   }
 
   get view() {
-    return this.rendition?.manager?.views._views[0]
+    return this.rendition?.manager?.views?._views[0]
   }
 
   getNavPath(navItem = this.currentNavItem) {
