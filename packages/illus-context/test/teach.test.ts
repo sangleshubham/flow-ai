@@ -134,6 +134,11 @@ describe('Teach It Back grounding', () => {
   it('refuses to call the guide’s own quotation a contradiction or an omission', () => {
     for (const correction of [
       { ...item, category: 'contradicted' as const, answerSpan: quote },
+      {
+        ...item,
+        category: 'contradicted' as const,
+        answerSpan: 'accepts client requests',
+      },
       { ...item, category: 'missing' as const, answerSpan: null },
     ]) {
       expect(() =>
@@ -148,25 +153,27 @@ describe('Teach It Back grounding', () => {
       ...prompt,
       ideas: ids.map((id) => ({ ...prompt.ideas[0]!, id })),
     }
+    const contradiction = 'The leader rejects client requests.'
     const items = ids.map((ideaId) => ({
       ...item,
       ideaId,
+      answerSpan: contradiction,
       category: 'contradicted' as const,
     }))
-    expect(verifyTeachFeedback({ items }, scope(), guide, answer)).toHaveLength(
-      1,
-    )
+    expect(
+      verifyTeachFeedback({ items }, scope(), guide, contradiction),
+    ).toHaveLength(1)
     const missing = items.map((i) => ({
       ...i,
       category: 'missing' as const,
       answerSpan: null,
     }))
     expect(
-      verifyTeachFeedback({ items: missing }, scope(), guide, answer),
+      verifyTeachFeedback({ items: missing }, scope(), guide, 'I forgot.'),
     ).toHaveLength(1)
     items[2]!.answerSpan = 'invented'
     expect(() =>
-      verifyTeachFeedback({ items }, scope(), guide, answer),
+      verifyTeachFeedback({ items }, scope(), guide, contradiction),
     ).toThrow()
   })
 })

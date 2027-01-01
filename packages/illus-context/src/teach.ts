@@ -201,8 +201,10 @@ export function verifyTeachFeedback(
       idea.citation.blockId !== blockId ||
       idea.citation.quote !== quote ||
       (item.answerSpan !== null && !answer.includes(item.answerSpan)) ||
-      // Identical quotations supply no evidence of disagreement.
-      (item.category === 'contradicted' && item.answerSpan === quote) ||
+      // A fragment of the same book quote cannot establish disagreement.
+      (item.category === 'contradicted' &&
+        item.answerSpan !== null &&
+        quote.includes(item.answerSpan)) ||
       (item.category === 'missing' && answer.includes(quote))
     )
       throw new Error(INVALID_FEEDBACK)
