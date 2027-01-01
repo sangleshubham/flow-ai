@@ -107,7 +107,7 @@ describe('cache keys (§5)', () => {
 })
 
 describe('flags (§4)', () => {
-  it('defaults templates, animations, wholeBook, bookChat and fastIllustrations on, the rest off', () => {
+  it('defaults templates, animations, wholeBook, bookChat, teachItBack and fastIllustrations on, the rest off', () => {
     expect(DEFAULT_FLAGS).toEqual({
       templates: true,
       animations: true,
@@ -121,7 +121,7 @@ describe('flags (§4)', () => {
       bookChat: true,
       catchMeUp: false,
       explainThis: false,
-      teachItBack: false,
+      teachItBack: true,
     })
     expect(Object.keys(DEFAULT_FLAGS).sort()).toEqual([
       'animations',
@@ -139,7 +139,7 @@ describe('flags (§4)', () => {
       'wholeBook',
     ])
     expect(FLAG_OWNERS.teachItBack).toBe('W9')
-    expect(resolveFlags({ teachItBack: true }).teachItBack).toBe(true)
+    expect(resolveFlags({ teachItBack: false }).teachItBack).toBe(false)
     expect(FLAG_OWNERS.explainThis).toBe('W9')
     expect(resolveFlags({ explainThis: true })).toMatchObject({ explainThis: true, catchMeUp: false })
     expect(FLAG_OWNERS.catchMeUp).toBe('W9')

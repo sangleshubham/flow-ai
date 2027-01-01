@@ -101,7 +101,7 @@ In live mode, each new perspective sends the selection and a limited set of supp
 
 ### Teach it back
 
-Sign in and enable **Teach it back** in **Settings → Illustrations → Features**. Choose **Teach it back** from the reading tools or select a passage and choose it from the selection menu. Confirm the section or passage you want to practice. Starting the exercise asks one question about that text.
+Sign in and open a book. **Teach it back** is on by default. If your browser saved it as off, turn it on in **Settings → Illustrations → Features**. Choose **Teach it back** from the reading tools or select a passage and choose it from the selection menu. Confirm the section or passage you want to practice. Starting the exercise asks one question about that text.
 
 Explain it from memory. You can type or use **Dictate** when your browser supports on-device recognition for your language. Edit the transcript before submitting. Flow keeps your draft in memory and sends the text for feedback only when you choose **Check my explanation**. Flow does not save audio or add the attempt to Ask book.
 
@@ -176,7 +176,7 @@ Some features are still in beta and are off by default. Turn them on in **Settin
 | ----------------- | ------- | ------------------------------------------ |
 | `catchMeUp`       | off     | Cited recap up to a stopping point         |
 | `explainThis`     | off     | Cited explanations of selected text        |
-| `teachItBack`     | off     | Practice explaining a passage or section   |
+| `teachItBack`     | on      | Practice explaining a passage or section   |
 | `templates`       | on      | Data-structure templates                   |
 | `animations`      | on      | Step animations                            |
 | `wholeBook`       | on      | Illustrate whole book                      |

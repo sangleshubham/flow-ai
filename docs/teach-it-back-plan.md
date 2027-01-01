@@ -1,6 +1,6 @@
 # Task 4 — Teach It Back
 
-**Implemented locally · Off by default · [ADR 0076](adr/0076-teach-it-back.md)**
+**On by default for signed-in readers · [ADR 0078](adr/0078-teach-it-back-default.md)**
 
 Give readers a voluntary way to explain a section in their own words, check their reasoning against the book and try again. Schedule this as a separate task after [Explain This](explain-this-plan.md). It must work with both other features disabled.
 

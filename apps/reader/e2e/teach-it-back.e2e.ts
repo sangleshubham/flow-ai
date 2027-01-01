@@ -39,11 +39,10 @@ test.beforeEach(async ({ page, context }) => {
   await page.goto('/')
   await button(page, 'Settings').click()
   const flag = page.getByRole('checkbox', { name: /^Teach it back/ })
-  await expect(flag).not.toBeChecked()
+  await expect(flag).toBeChecked()
   for (const name of [/^Catch me up/, /^Explain this/]) {
     await expect(page.getByRole('checkbox', { name })).not.toBeChecked()
   }
-  await flag.check()
   await page.locator('.back-library').click()
   await page
     .locator('input[type=file]')
@@ -53,6 +52,22 @@ test.beforeEach(async ({ page, context }) => {
     'This synthetic book exists',
   )
   await expect(rail(page)).toBeVisible()
+})
+
+test('remembers turning off practice after the reader reloads', async ({
+  page,
+}) => {
+  await button(page, 'Settings').click()
+  const flag = page.getByRole('checkbox', { name: /^Teach it back/ })
+  await flag.uncheck()
+  await page.locator('.back-library').click()
+  await page.reload()
+  await button(page, 'Settings').click()
+  await expect(flag).not.toBeChecked()
+  await page.locator('.back-library').click()
+  await page.locator('.featured-book').click()
+  await expect(button(page, 'Ask book')).toBeVisible()
+  await expect(rail(page)).toHaveCount(0)
 })
 
 async function jump(page: Page, href: string) {

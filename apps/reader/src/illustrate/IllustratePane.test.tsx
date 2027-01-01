@@ -265,6 +265,7 @@ describe('book chat', () => {
 })
 
 it('keeps the practice tool out of the toolbar when disabled', () => {
+  pane.preferences.flags = { ...pane.preferences.flags, teachItBack: false }
   render(<IllustratePane />)
   expect(screen.queryByRole('button', { name: 'Teach it back' })).toBeNull()
 })

@@ -51,7 +51,7 @@ export const DEFAULT_FLAGS: Flags = {
   bookChat: true,
   catchMeUp: false,
   explainThis: false,
-  teachItBack: false,
+  teachItBack: true,
 }
 
 /** Partial overrides as stored in the `settings` store under key `flags`; unknown keys are ignored. */
